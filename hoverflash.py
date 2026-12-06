@@ -8,6 +8,9 @@
   unlock           снять защиту от чтения (СТИРАЕТ ПРОШИВКУ, только STM32/GD32)
   flash FILE.bin   записать прошивку (перед этим резервная копия, после — сверка)
   verify FILE.bin  сравнить флеш-память с файлом
+  profiles         список профилей сборки (варианты ручек) и плат
+  build PROFILE    собрать прошивку FOC: --board stm32|gd32|at32, --cells, --imax, --nmax, --mode,
+                   --set ИМЯ=ЗНАЧ, --unset ИМЯ  (результат в firmware/)
 
 Каждый запуск пишет журнал в logs/ (включая полный вывод openocd).
 При ошибках выводятся вероятные причины и что делать.
@@ -17,7 +20,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from hf import BACKUP_DIR, chip as chipmod, log, ocd
+from hf import BACKUP_DIR, build as buildmod, chip as chipmod, log, ocd
+from hf.profiles import BOARDS, PROFILES
 
 
 def existing_file(s: str) -> Path:
@@ -45,12 +49,42 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--no-backup", action="store_true", help="не делать резервную копию перед записью")
     v = sub.add_parser("verify", help="сравнить флеш с файлом")
     v.add_argument("file", type=existing_file)
+    sub.add_parser("profiles", help="список профилей сборки и плат")
+    bd = sub.add_parser("build", help="собрать прошивку FOC по профилю")
+    bd.add_argument("profile", choices=list(PROFILES))
+    bd.add_argument("--board", required=True, choices=list(BOARDS))
+    bd.add_argument("--foc-dir", type=Path, default=buildmod.DEFAULT_FOC_DIR)
+    bd.add_argument("--cells", type=int, help="число банок батареи (10 = 36 В, 12 = 43 В)")
+    bd.add_argument("--imax", type=int, help="макс. ток мотора, А")
+    bd.add_argument("--nmax", type=int, help="макс. обороты, об/мин")
+    bd.add_argument("--mode", choices=["vlt", "trq", "spd"], help="режим: напряжение/момент/скорость")
+    bd.add_argument("--set", action="append", default=[], metavar="ИМЯ=ЗНАЧ", help="произвольный #define")
+    bd.add_argument("--unset", action="append", default=[], metavar="ИМЯ", help="выключить #define")
+    bd.add_argument("--tag", help="суффикс имени файла")
     return ap
 
 
 def main() -> int:
     args = build_parser().parse_args()
     log.setup(args.cmd, args.verbose)
+    if args.cmd == "profiles":
+        log.info(buildmod.list_profiles())
+        return 0
+    if args.cmd == "build":
+        extra = buildmod.parse_quick(args)
+        for kv in args.set:
+            if "=" not in kv:
+                log.error(f"--set ожидает ИМЯ=ЗНАЧ, получено {kv!r}")
+                return 1
+            k, v = kv.split("=", 1)
+            extra[k.strip()] = v.strip()
+        try:
+            buildmod.build(args.profile, args.board, foc_dir=args.foc_dir.expanduser(), extra_set=extra,
+                           extra_unset=args.unset, tag=args.tag)
+            return 0
+        except buildmod.BuildError as e:
+            log.error(str(e))
+            return 1
     try:
         chip = chipmod.probe_wait(args.wait)
         log.info(chip.describe() + "\n")
