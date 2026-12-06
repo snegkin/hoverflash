@@ -15,6 +15,7 @@
   test             автотест работающей прошивки FOC (цикл, прерывания, питание, батарея,
                    датчики тока и Холла, ручки) с разбором ошибок
   monitor          показывать состояние прошивки FOC на лету (--time, --interval)
+  explain [LOG]    разобрать журнал из logs/ (по умолчанию — последний с ошибкой)
 
 Каждый запуск пишет журнал в logs/ (включая полный вывод openocd).
 При ошибках выводятся вероятные причины и что делать.
@@ -33,6 +34,29 @@ def existing_file(s: str) -> Path:
     if not p.is_file():
         raise argparse.ArgumentTypeError(f"файл не найден: {p}")
     return p
+
+
+def explain_log(path: Path | None) -> int:
+    from hf import LOG_DIR
+    from hf.errors import explain
+    if path is None:
+        cands = [p for p in sorted(LOG_DIR.glob("*.log"), reverse=True)
+                 if "_explain" not in p.name and " ERROR " in p.read_text(errors="replace")]
+        if not cands:
+            log.info("В logs/ нет журналов с ошибками.")
+            return 0
+        path = cands[0]
+    text = path.read_text(errors="replace")
+    log.info(f"Журнал: {path}")
+    for line in text.splitlines():
+        if " ERROR " in line:
+            log.info("  " + line.split(" ERROR ", 1)[1].strip())
+    hints = explain(text)
+    if not hints:
+        log.info("Известных проблем в журнале не найдено.")
+    for what, fix in hints:
+        log.info(f"  • {what}\n    → {fix}")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -66,6 +90,8 @@ def build_parser() -> argparse.ArgumentParser:
     bd.add_argument("--unset", action="append", default=[], metavar="ИМЯ", help="выключить #define")
     bd.add_argument("--tag", help="суффикс имени файла")
     sub.add_parser("doctor", help="проверить окружение и ST-Link")
+    ex = sub.add_parser("explain", help="разобрать журнал")
+    ex.add_argument("logfile", nargs="?", type=existing_file)
     t = sub.add_parser("test", help="автотест работающей прошивки FOC")
     t.add_argument("--elf", type=existing_file, help="ELF прошивки (по умолчанию — последняя прошитая в эту плату)")
     m = sub.add_parser("monitor", help="состояние прошивки FOC на лету")
@@ -98,6 +124,8 @@ def main() -> int:
             return 1
     if args.cmd == "doctor":
         return diag.doctor()
+    if args.cmd == "explain":
+        return explain_log(args.logfile)
     try:
         chip = chipmod.probe_wait(args.wait)
         log.info(chip.describe() + "\n")
