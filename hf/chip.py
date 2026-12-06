@@ -77,7 +77,7 @@ try32 PID2 0xE00FFFE8
     if None not in (pid1, pid2, pid4):
         jep = ((pid1 >> 4) & 0xF) | ((pid2 & 0x7) << 4)
         cont = pid4 & 0xF
-        vendor = {(0, 0x20): "STMicroelectronics", (7, 0x51): "GigaDevice"}.get(
+        vendor = {(0, 0x20): "STMicroelectronics", (7, 0x51): "GigaDevice", (4, 0x3b): "Artery"}.get(
             (cont, jep), f"JEP106 {cont}:0x{jep:02x}")
 
     fsize = val("FSIZE")
@@ -132,25 +132,30 @@ def backup(chip: Chip, out: Path | None, backup_dir: Path) -> Path:
     if not chip.flash_kb:
         raise SystemExit("Размер флеш-памяти не определён.")
     size = chip.flash_kb * 1024
+    prefix = f"{chip.family}_{chip.uid or 'nouid'}_"
     if out is None:
-        backup_dir.mkdir(parents=True, exist_ok=True)
-        tag = chip.uid or time.strftime("%Y%m%d-%H%M%S")
-        out = backup_dir / f"{chip.family}_{tag}_{chip.flash_kb}k.bin"
+        out = backup_dir / f"{prefix}{time.strftime('%Y%m%d-%H%M%S')}.bin"
     if out.exists():
-        log.info(f"Резервная копия этой платы уже есть: {out} (не перезаписываю)")
-        return out
+        raise SystemExit(f"Файл уже существует: {out}")
     with tempfile.TemporaryDirectory() as td:
         a, b = Path(td) / "a.bin", Path(td) / "b.bin"
         log.info(f"Читаю флеш ({chip.flash_kb} КБ), первый проход...")
         dump(a, size)
         log.info("Второй проход...")
         dump(b, size)
-        if a.read_bytes() != b.read_bytes():
+        data = a.read_bytes()
+        if data != b.read_bytes():
             raise SystemExit("Два чтения не совпали — проблемы со связью, резервная копия не сохранена.")
+        # такая же копия этой платы уже есть — не плодим дубликаты
+        digest = hashlib.sha256(data).hexdigest()
+        for old in sorted(backup_dir.glob(f"{prefix}*.bin")) if backup_dir.exists() else []:
+            if sha256(old) == digest:
+                log.info(f"Такая резервная копия уже есть: {old}")
+                return old
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(a.read_bytes())
+        out.write_bytes(data)
     used = len(out.read_bytes().rstrip(b"\xff"))
-    log.info(f"Сохранено: {out}\n  sha256 {sha256(out)}\n  занято ~{used // 1024} КБ кода")
+    log.info(f"Сохранено: {out}\n  sha256 {sha256(out)}\n  последний непустой байт на ~{used // 1024} КБ")
     return out
 
 

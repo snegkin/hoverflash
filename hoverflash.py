@@ -11,6 +11,10 @@
   profiles         список профилей сборки (варианты ручек) и плат
   build PROFILE    собрать прошивку FOC: --board stm32|gd32|at32, --cells, --imax, --nmax, --mode,
                    --set ИМЯ=ЗНАЧ, --unset ИМЯ  (результат в firmware/)
+  doctor           проверить окружение: openocd, компилятор, ST-Link и версию его прошивки
+  test             автотест работающей прошивки FOC (цикл, прерывания, питание, батарея,
+                   датчики тока и Холла, ручки) с разбором ошибок
+  monitor          показывать состояние прошивки FOC на лету (--time, --interval)
 
 Каждый запуск пишет журнал в logs/ (включая полный вывод openocd).
 При ошибках выводятся вероятные причины и что делать.
@@ -20,7 +24,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from hf import BACKUP_DIR, build as buildmod, chip as chipmod, log, ocd
+from hf import BACKUP_DIR, build as buildmod, chip as chipmod, diag, log, ocd
 from hf.profiles import BOARDS, PROFILES
 
 
@@ -61,6 +65,13 @@ def build_parser() -> argparse.ArgumentParser:
     bd.add_argument("--set", action="append", default=[], metavar="ИМЯ=ЗНАЧ", help="произвольный #define")
     bd.add_argument("--unset", action="append", default=[], metavar="ИМЯ", help="выключить #define")
     bd.add_argument("--tag", help="суффикс имени файла")
+    sub.add_parser("doctor", help="проверить окружение и ST-Link")
+    t = sub.add_parser("test", help="автотест работающей прошивки FOC")
+    t.add_argument("--elf", type=existing_file, help="ELF прошивки (по умолчанию — последняя прошитая в эту плату)")
+    m = sub.add_parser("monitor", help="состояние прошивки FOC на лету")
+    m.add_argument("--elf", type=existing_file)
+    m.add_argument("--time", type=float, default=3600, help="длительность, с")
+    m.add_argument("--interval", type=float, default=0.3, help="пауза между опросами, с")
     return ap
 
 
@@ -85,6 +96,8 @@ def main() -> int:
         except buildmod.BuildError as e:
             log.error(str(e))
             return 1
+    if args.cmd == "doctor":
+        return diag.doctor()
     try:
         chip = chipmod.probe_wait(args.wait)
         log.info(chip.describe() + "\n")
@@ -95,9 +108,14 @@ def main() -> int:
         elif args.cmd == "flash":
             chipmod.flash(chip, args.file, assume_yes=args.yes, make_backup=not args.no_backup,
                           backup_dir=args.backup_dir)
+            diag.record_flash(chip, args.file)
         elif args.cmd == "verify":
             if not chipmod.verify(args.file):
                 return 1
+        elif args.cmd == "test":
+            return diag.print_tests(diag.run_tests(chip, args.elf))
+        elif args.cmd == "monitor":
+            diag.monitor(chip, args.elf, args.time, args.interval)
         return 0
     except ocd.OpenOCDError as e:
         ocd.report(e)
