@@ -4,12 +4,14 @@
 
 Команды:
   probe            определить МК, защиту, размер флеш-памяти, UID
+  identify         определить разводку платы (BOARD_VARIANT) по настройке выводов работающей
+                   прошивки — только чтение, работает и с заводской защищённой прошивкой
   backup           сохранить флеш-память (два чтения со сверкой)
   unlock           снять защиту от чтения (СТИРАЕТ ПРОШИВКУ, только STM32/GD32)
   flash FILE.bin   записать прошивку (перед этим резервная копия, после — сверка)
   verify FILE.bin  сравнить флеш-память с файлом
   profiles         список профилей сборки (варианты ручек) и плат
-  build PROFILE    собрать прошивку FOC: --board stm32|gd32|at32, --cells, --imax, --nmax, --mode,
+  build PROFILE    собрать прошивку FOC: --board stm32|gd32|gd32b|at32|alt1, --cells, --imax, --nmax, --mode,
                    --set ИМЯ=ЗНАЧ, --unset ИМЯ  (результат в firmware/)
   doctor           проверить окружение: openocd, компилятор, ST-Link и версию его прошивки
   test             автотест работающей прошивки FOC (цикл, прерывания, питание, батарея,
@@ -25,7 +27,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from hf import BACKUP_DIR, build as buildmod, chip as chipmod, diag, log, ocd
+from hf import BACKUP_DIR, build as buildmod, chip as chipmod, diag, identify, log, ocd
 from hf.profiles import BOARDS, PROFILES
 
 
@@ -67,6 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("-v", "--verbose", action="store_true", help="показывать вывод openocd")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("probe", help="определить МК и состояние защиты")
+    sub.add_parser("identify", help="определить разводку платы по работающей прошивке")
     b = sub.add_parser("backup", help="сохранить флеш-память")
     b.add_argument("-o", "--output", type=Path)
     u = sub.add_parser("unlock", help="снять защиту (стирает флеш)")
@@ -131,6 +134,8 @@ def main() -> int:
     try:
         chip = chipmod.probe_wait(args.wait)
         log.info(chip.describe() + "\n")
+        if args.cmd == "identify":
+            return identify.identify(chip)
         if args.cmd == "backup":
             chipmod.backup(chip, args.output, args.backup_dir)
         elif args.cmd == "unlock":
