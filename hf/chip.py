@@ -231,8 +231,9 @@ def flash(chip: Chip, fw: Path, *, assume_yes: bool, make_backup: bool, backup_d
     if chip.family == "unknown":
         raise SystemExit("МК не опознан — прошивка отменена.")
     if chip.rdp:
-        raise SystemExit("Включена защита от чтения. Сначала: hoverflash.py unlock "
-                         "(сотрёт заводскую прошивку), затем выключите/включите питание платы.")
+        raise SystemExit("Включена защита от чтения. Сначала: hoverflash.py unlock --flash ФАЙЛ "
+                         "(сотрёт заводскую прошивку). Если unlock уже был — плату ещё не обесточивали: "
+                         "снятие защиты действует только после полного перезапуска питания.")
     if make_backup:
         backup(chip, None, backup_dir)
     confirm(f"Записать {fw.name} ({len(data)} байт) в {chip.name}?", assume_yes)
@@ -259,7 +260,28 @@ def unlock(chip: Chip, *, assume_yes: bool) -> None:
         return
     confirm("Снятие защиты БЕЗВОЗВРАТНО сотрёт всю флеш-память (заводскую прошивку). Продолжить?", assume_yes)
     ocd.run("halt\nstm32f1x unlock 0\necho @@OK=1\n", timeout=120)
-    log.info("Защита снята, флеш стёрта.\n"
-             "Теперь полностью обесточьте плату на 2-3 с (отключите питание, не кнопкой),\n"
-             "затем подайте питание и ДЕРЖИТЕ кнопку: пустой МК не удерживает питание сам.\n"
-             "Не отпуская кнопку, запустите: hoverflash.py flash FILE.bin")
+    log.info("Защита снята, флеш стёрта. Новые настройки вступят в силу после перезапуска питания.")
+
+
+def wait_power_cycle(timeout_s: float = 300) -> Chip:
+    """Дождаться, пока плату обесточат и снова включат; вернуть новое состояние МК."""
+    log.info("Полностью обесточьте плату на 2-3 с (отключите ЛБП/батарею, не кнопкой),\n"
+             "затем подайте питание и ДЕРЖИТЕ кнопку: пустой МК не удерживает питание сам.")
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:            # ждём пропадания
+        try:
+            probe()
+            time.sleep(0.5)
+        except ocd.BoardNotFound:
+            log.info("Питание пропало, жду включения...")
+            break
+    else:
+        raise SystemExit("Плата так и не была обесточена.")
+    while time.time() < deadline:            # ждём появления
+        try:
+            chip = probe()
+            log.info("Плата снова на связи.")
+            return chip
+        except ocd.BoardNotFound:
+            time.sleep(0.3)
+    raise SystemExit("Плата не появилась после перезапуска питания.")

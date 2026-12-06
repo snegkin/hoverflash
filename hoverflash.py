@@ -71,6 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("-o", "--output", type=Path)
     u = sub.add_parser("unlock", help="снять защиту (стирает флеш)")
     u.add_argument("-y", "--yes", action="store_true", help="не спрашивать подтверждение")
+    u.add_argument("--flash", type=existing_file, metavar="ФАЙЛ",
+                   help="после снятия защиты дождаться перезапуска питания и сразу записать прошивку")
     f = sub.add_parser("flash", help="записать прошивку")
     f.add_argument("file", type=existing_file)
     f.add_argument("-y", "--yes", action="store_true", help="не спрашивать подтверждение")
@@ -133,6 +135,14 @@ def main() -> int:
             chipmod.backup(chip, args.output, args.backup_dir)
         elif args.cmd == "unlock":
             chipmod.unlock(chip, assume_yes=args.yes)
+            if args.flash:
+                chip = chipmod.wait_power_cycle()
+                log.info(chip.describe() + "\n")
+                if chip.rdp:
+                    log.error("защита всё ещё включена после перезапуска питания")
+                    return 1
+                chipmod.flash(chip, args.flash, assume_yes=True, make_backup=False, backup_dir=args.backup_dir)
+                diag.record_flash(chip, args.flash)
         elif args.cmd == "flash":
             chipmod.flash(chip, args.file, assume_yes=args.yes, make_backup=not args.no_backup,
                           backup_dir=args.backup_dir)
