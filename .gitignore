@@ -1,0 +1,5 @@
+backups/
+logs/
+firmware/
+__pycache__/
+*.pyc
