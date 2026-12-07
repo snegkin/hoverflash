@@ -22,8 +22,33 @@
 
 ## Установка
 
+### Релиз (Python не нужен)
+
+Скачайте архив для своей системы со страницы [Releases](../../releases) и распакуйте куда угодно. Это переносная
+папка: программа `hoverflash`, OpenOCD, файлы плат, исходники прошивок и **готовые прошивки** для каждой платы
+с настройками по умолчанию (`firmware/`). Журналы, резервные копии и ваши настройки хранятся там же.
+
 ```
-sudo apt install openocd gcc-arm-none-eabi binutils-arm-none-eabi make git
+hoverflash doctor                                  # Windows: hoverflash.exe doctor
+hoverflash flash firmware/hovercar_stm32.bin       # готовая прошивка: компилятор не нужен
+hoverflash tools install                           # только чтобы собирать свои (меню setup): ~180 МБ
+```
+
+- **Linux:** для доступа к ST-Link по USB нужны правила udev:
+  `sudo cp tools/xpack-openocd-*/openocd/contrib/60-openocd.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules`,
+  затем переподключить адаптер. `make` — из системы (`sudo apt install make`).
+- **Windows:** для ST-Link нужен драйвер ST (STSW-LINK009) или WinUSB через Zadig. `tools install` ставит и `make`.
+- **macOS:** собирается, но на железе пока не проверялось; `make` — через `xcode-select --install`.
+
+`tools install` скачивает закреплённые сборки [xPack](https://xpack-dev-tools.github.io/) (ARM GCC 14.2.1, OpenOCD,
+make для Windows), проверяет sha256 и кладёт их в `tools/`.
+
+### Из исходников
+
+Python 3.11+:
+
+```
+sudo apt install openocd gcc-arm-none-eabi make git      # или: ./hoverflash.py tools install
 git clone --recursive <этот репозиторий>
 cd hoverflash && ./hoverflash.py doctor
 ```
@@ -239,6 +264,9 @@ SWD-разъём платы, сверху вниз обычно: **3V3, SWCLK, G
 | быстрые высокие | движение назад |
 
 ## Разработка
+
+Релиз: тег `vX.Y.Z`; GitHub Actions собирает архивы на Linux, Windows и macOS (`scripts/build_release.py`:
+тесты, PyInstaller, готовые прошивки, пробная сборка) и создаёт **черновик** релиза.
 
 ```
 python3 -m unittest discover -s tests      # тесты, адаптер не нужен

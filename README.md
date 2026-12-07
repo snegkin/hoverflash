@@ -22,8 +22,33 @@ The interface is English by default; Russian: `--lang ru` or `./hoverflash.py co
 
 ## Install
 
+### Release (no Python needed)
+
+Download the archive for your system from [Releases](../../releases) and unpack it anywhere: it is a portable
+folder with the `hoverflash` program, OpenOCD, board files, firmware sources and **prebuilt firmware** for every
+board with the default settings (`firmware/`). Logs, backups and your setups are kept in the same folder.
+
 ```
-sudo apt install openocd gcc-arm-none-eabi binutils-arm-none-eabi make git
+hoverflash doctor                                  # Windows: hoverflash.exe doctor
+hoverflash flash firmware/hovercar_stm32.bin       # a prebuilt firmware: no compiler needed
+hoverflash tools install                           # only to build your own (setup menu): ~180 MB
+```
+
+- **Linux:** USB access to the ST-Link needs udev rules:
+  `sudo cp tools/xpack-openocd-*/openocd/contrib/60-openocd.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules`,
+  then replug the adapter. `make` comes from the system (`sudo apt install make`).
+- **Windows:** the ST-Link needs ST's driver (STSW-LINK009) or WinUSB set with Zadig. `tools install` also brings `make`.
+- **macOS:** built, but not tested with hardware yet; `make` comes with `xcode-select --install`.
+
+`tools install` downloads pinned [xPack](https://xpack-dev-tools.github.io/) builds (ARM GCC 14.2.1, OpenOCD,
+make for Windows), checks their sha256 and keeps them in `tools/`.
+
+### From source
+
+Python 3.11+:
+
+```
+sudo apt install openocd gcc-arm-none-eabi make git      # or: ./hoverflash.py tools install
 git clone --recursive <this repository>
 cd hoverflash && ./hoverflash.py doctor
 ```
@@ -240,6 +265,9 @@ FOC beeps:
 | fast high | driving backwards |
 
 ## Development
+
+Releases: push a tag `vX.Y.Z`; GitHub Actions builds the archives on Linux, Windows and macOS
+(`scripts/build_release.py`: tests, PyInstaller, prebuilt firmware, smoke build) and creates a **draft** release.
 
 ```
 python3 -m unittest discover -s tests      # tests, no adapter needed
