@@ -1,7 +1,7 @@
 # Плата gd32b — GD32F103 с другой разводкой (плата 4)
 
 Плата на GD32F103RCT6, разведённая иначе, чем стандартная. Разводка — [gd32b.toml](gd32b.toml);
-в FOC — BOARD_VARIANT 3. UID: `303153b0143834343536324e`. Похоже на плату из
+в FOC — BOARD_VARIANT 3. Похоже на плату из
 [EFeru #405](https://github.com/EFeru/hoverboard-firmware-hack-FOC/issues/405) («black yst board», YST-6.5"/10"-PCBA-10).
 
 ## Как опознать
