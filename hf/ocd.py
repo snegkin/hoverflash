@@ -13,6 +13,14 @@ OPENOCD_BASE = ["-f", "interface/stlink.cfg", "-c", "set CPUTAPID 0", "-f", "tar
 
 TCL_HELPERS = r"""
 proc r32 {a} { return [read_memory $a 32 1] }
+# Safe halt: with motors connected a halted core freezes the PWM timers in their current
+# state (DC on a winding). Clear MOE on TIM1/TIM8 first - outputs go to the idle (off) state.
+proc pwm_off {} {
+  foreach bdtr {0x40012C44 0x40013444} {
+    catch { mww $bdtr [expr {[read_memory $bdtr 32 1] & ~0x8000}] }
+  }
+}
+proc safe_halt {} { pwm_off; halt }
 proc try32 {key a} {
   if {[catch {set v [read_memory $a 32 1]}]} { echo "@@$key=ERR" } else { echo [format "@@%s=0x%08x" $key $v] }
 }

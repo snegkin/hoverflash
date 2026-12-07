@@ -17,6 +17,8 @@
   test             автотест работающей прошивки FOC (цикл, прерывания, питание, батарея,
                    датчики тока и Холла, ручки) с разбором ошибок
   monitor          показывать состояние прошивки FOC на лету (--time, --interval)
+  spin             СТЕНД (прошивка профиля bench): импульс газа <=1 с на малых оборотах,
+                   --throttle N (<=100), --perm L R (порядок Холлов 0-5), --swap; --search — перебор
   explain [LOG]    разобрать журнал из logs/ (по умолчанию — последний с ошибкой)
 
 Каждый запуск пишет журнал в logs/ (включая полный вывод openocd).
@@ -27,7 +29,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from hf import BACKUP_DIR, build as buildmod, chip as chipmod, diag, identify, log, ocd
+from hf import BACKUP_DIR, bench, build as buildmod, chip as chipmod, diag, identify, log, ocd
 from hf.profiles import BOARDS, PROFILES
 
 
@@ -94,6 +96,14 @@ def build_parser() -> argparse.ArgumentParser:
     bd.add_argument("--set", action="append", default=[], metavar="ИМЯ=ЗНАЧ", help="произвольный #define")
     bd.add_argument("--unset", action="append", default=[], metavar="ИМЯ", help="выключить #define")
     bd.add_argument("--tag", help="суффикс имени файла")
+    sp = sub.add_parser("spin", help="стенд: короткий импульс газа (прошивка профиля bench)")
+    sp.add_argument("--throttle", type=int, default=50, help="газ из 1000, не больше 100 (по умолчанию 50)")
+    sp.add_argument("--time", type=float, default=1.0, help="длительность импульса, не больше 1 с")
+    sp.add_argument("--perm", type=int, nargs=2, default=[0, 0], metavar=("L", "R"),
+                    help="порядок Холлов левого/правого: 0..5 = UVW UWV VUW VWU WUV WVU")
+    sp.add_argument("--swap", action="store_true", help="переставить разъёмы Холлов между моторами")
+    sp.add_argument("--search", action="store_true", help="перебрать все порядки и привязки (12 импульсов)")
+    sp.add_argument("--motor", choices=["L", "R"], required=True, help="какой мотор крутить: L или R")
     sub.add_parser("doctor", help="проверить окружение и ST-Link")
     ex = sub.add_parser("explain", help="разобрать журнал")
     ex.add_argument("logfile", nargs="?", type=existing_file)
@@ -157,6 +167,10 @@ def main() -> int:
                 return 1
         elif args.cmd == "test":
             return diag.print_tests(diag.run_tests(chip, args.elf))
+        elif args.cmd == "spin":
+            if args.search:
+                return bench.search(chip, args.throttle, args.time, args.motor)
+            return bench.spin(chip, args.throttle, args.time, tuple(args.perm), int(args.swap), args.motor)
         elif args.cmd == "monitor":
             diag.monitor(chip, args.elf, args.time, args.interval)
         return 0

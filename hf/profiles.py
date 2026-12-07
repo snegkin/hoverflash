@@ -22,6 +22,14 @@ PROFILES = {
                 "ELECTRIC_BRAKE_MAX": "100", "ELECTRIC_BRAKE_THRES": "120"},
         "unset": ["SIDEBOARD_SERIAL_USART3", "FEEDBACK_SERIAL_USART3", "DUAL_INPUTS"],
     },
+    "bench": {
+        "variant": "VARIANT_HOVERCAR",
+        "title": "СТЕНД: газ и порядок Холлов задаются командой spin через отладчик, ручки игнорируются. "
+                 "Не для езды",
+        "wiring": "Ручки не нужны. Колёса в воздухе, ЛБП с ограничением тока 1-2 А.",
+        "set": {"BENCH_CMD": "", "I_MOT_MAX": "3"},
+        "unset": ["SIDEBOARD_SERIAL_USART3", "FEEDBACK_SERIAL_USART3", "DUAL_INPUTS"],
+    },
     "throttle-only": {
         "variant": "VARIANT_ADC",
         "title": "Одна ручка газа (Холл/потенциометр), только вперёд, торможение при отпускании",
