@@ -47,9 +47,18 @@ PINS = {
 }
 
 
-def board_variant(chip: Chip, meta: dict) -> int:
-    """Вариант разводки: из описания собранной прошивки, иначе — по МК."""
-    return int(meta.get("board_variant", chip.board_variant))
+def board_pins(chip: Chip, meta: dict) -> dict:
+    """Выводы самоподхвата и кнопки: из файла платы собранной прошивки, иначе — по BOARD_VARIANT."""
+    from . import boards as boardsmod
+    name = meta.get("board")
+    if name:
+        try:
+            b = boardsmod.load(name)
+            return {"latch": b.latch(), "button": b.button()}
+        except boardsmod.BoardError:
+            pass
+    v = meta.get("board_variant")
+    return PINS.get(int(v) if v is not None else chip.board_variant, PINS[0])
 
 
 # ----------------------------------------------------------------------------- ELF и учёт прошитого
@@ -103,7 +112,7 @@ def elf_matches_flash(elf: Path) -> bool:
 
 # ----------------------------------------------------------------------------- чтение снимка
 
-def _tcl_snapshot(syms: dict[str, int], board_variant: int) -> str:
+def _tcl_snapshot(syms: dict[str, int], pins: dict) -> str:
     lines = []
 
     def rd(key, addr, size):
@@ -128,7 +137,6 @@ def _tcl_snapshot(syms: dict[str, int], board_variant: int) -> str:
         if inp in syms:
             for f, (off, size, _) in INPUT.items():
                 rd(f"{inp}_{f}", syms[inp] + off, size)
-    pins = PINS.get(board_variant, PINS[0])
     lines.append(f"tryN LATCH_ODR 0x{GPIO[pins['latch'][0]] + ODR:08x} 32 1")
     lines.append(f"tryN BUTTON_IDR 0x{GPIO[pins['button'][0]] + IDR:08x} 32 1")
     return "\n".join(lines)
@@ -148,7 +156,7 @@ class Snapshot:
         return self.v.get(k, default)
 
 
-def _parse(raw: dict, board_variant: int) -> dict:
+def _parse(raw: dict, pins: dict) -> dict:
     v = {}
     for k, s in raw.items():
         if k.startswith("_") or s == "ERR":
@@ -170,7 +178,6 @@ def _parse(raw: dict, board_variant: int) -> dict:
                 v[k] = _signed(v[k], size)
     if isinstance(v.get("ADC"), list):
         v["adc"] = dict(zip(ADC_FIELDS, v.pop("ADC")))
-    pins = PINS.get(board_variant, PINS[0])
     if "LATCH_ODR" in v:
         v["latch"] = (v["LATCH_ODR"] >> pins["latch"][1]) & 1
     if "BUTTON_IDR" in v:
@@ -178,9 +185,9 @@ def _parse(raw: dict, board_variant: int) -> dict:
     return v
 
 
-def snapshot(syms, board_variant) -> Snapshot:
-    raw = ocd.run(_tcl_snapshot(syms, board_variant))
-    return Snapshot(time.time(), _parse(raw, board_variant))
+def snapshot(syms, pins) -> Snapshot:
+    raw = ocd.run(_tcl_snapshot(syms, pins))
+    return Snapshot(time.time(), _parse(raw, pins))
 
 
 def fmt_hall(v, side):
@@ -207,8 +214,8 @@ def format_line(v: dict) -> str:
 def monitor(chip: Chip, elf: Path | None, duration: float, interval: float) -> None:
     elf, meta = find_elf(chip, elf)
     syms = symbols(elf)
-    variant = board_variant(chip, meta)
-    log.info(f"Прошивка: {elf.name} ({meta.get('title', 'без описания')}), BOARD_VARIANT={variant}")
+    variant = board_pins(chip, meta)
+    log.info(f"Прошивка: {elf.name} ({meta.get('title', 'без описания')}), плата {meta.get('board', '?')}")
     if not elf_matches_flash(elf):
         log.warn("содержимое флеш-памяти не совпадает с этим ELF — значения могут быть неверными")
     log.info("Ctrl+C — выход\n")
@@ -240,7 +247,7 @@ def run_tests(chip: Chip, elf: Path | None) -> list[Check]:
     match = elf_matches_flash(elf)
     res.append(Check("Прошивка во флеш = ELF", "PASS" if match else "FAIL",
                      elf.name if match else "во флеш другая прошивка — перепрошейте или укажите верный --elf"))
-    variant = board_variant(chip, meta)
+    variant = board_pins(chip, meta)
     a = snapshot(syms, variant)
     time.sleep(1.0)
     b = snapshot(syms, variant)

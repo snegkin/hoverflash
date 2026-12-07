@@ -38,7 +38,7 @@ class IdentifyTest(unittest.TestCase):
         with mock.patch.object(identify.ocd, "run", fake_run(GD32B_STOCK)):
             b = identify.read_board()
         self.assertEqual(b.adc_channels, {0, 1, 10, 11, 12, 13, 14, 15})
-        scores = {v.num: identify.score(b, v)[0] for v in identify.VARIANTS}
+        scores = {v.num: identify.score(b, v)[0] for v in identify.load_variants()}
         self.assertGreaterEqual(scores[3], 0.9)
         self.assertEqual(max(scores, key=scores.get), 3)
         with mock.patch.object(identify.ocd, "run", fake_run(GD32B_STOCK)), \

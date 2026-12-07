@@ -1,0 +1,30 @@
+# Описание платы для hoverflash (сборка FOC с BOARD_CUSTOM). Правка: hoverflash.py board set alt1 ...
+title = "Вариант 1 FOC (самоподхват PC15, кнопка PB9, пищалка PC13, батарея PA1)"
+mcu = ""
+variant = 1   # соответствующий BOARD_VARIANT FOC (сверка сборки)
+notes = "Из исходников FOC, на наших платах не проверялась"
+
+[pins]
+latch      = "PC15"    # самоподхват питания (выход, 1 = держать)
+button     = "PB9"     # кнопка питания (вход, 1 = нажата)
+buzzer     = "PC13"    # пищалка (выход)
+led        = "PB2"     # светодиод (выход; если нет — любой свободный вывод)
+charger    = "PA11"    # вход зарядки (с подтяжкой)
+vbat       = "PA1"     # напряжение батареи (АЦП)
+dc_left    = "PC0"     # ток звена левого моста (АЦП)
+dc_right   = "PC1"     # ток звена правого моста (АЦП)
+hall_left  = ["PB5", "PB6", "PB7"]   # U, V, W — левый мост (TIM8)
+hall_right = ["PC10", "PC11", "PC12"]   # U, V, W — правый мост (TIM1)
+
+[features]
+nojtag                 = false   # выводы JTAG (PA15, PB3, PB4) как обычные GPIO, SWD остаётся
+buzzer_active          = false   # активная пищалка (свой генератор): подавать уровень, а не меандр
+cur_calib_zero_vector  = false   # калибровать ток покоя при включённом мосте (AT32: иначе фантомный ток)
+
+[battery]   # калибровка: hoverflash.py calibrate-battery --volts V
+calib_voltage = 39.70
+calib_adc     = 1492
+
+[drive]     # направление: при газе вперёд левое колесо снаружи против часовой, правое по часовой
+invert_left  = false
+invert_right = false

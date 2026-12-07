@@ -1,0 +1,30 @@
+# Описание платы для hoverflash (сборка FOC с BOARD_CUSTOM). Правка: hoverflash.py board set gd32b ...
+title = "GD32F103, другая разводка (самоподхват PC13, кнопка PC14, пищалка PC15, без светодиода)"
+mcu = "gd32f1"
+variant = 3   # соответствующий BOARD_VARIANT FOC (сверка сборки)
+notes = "2026-12-07: моторы проверены на стенде; светодиода нет (PB2 — свободный вывод); SWD: GND, 3V3, SWDIO, SWCLK"
+
+[pins]
+latch      = "PC13"    # самоподхват питания (выход, 1 = держать)
+button     = "PC14"    # кнопка питания (вход, 1 = нажата)
+buzzer     = "PC15"    # пищалка (выход)
+led        = "PB2"     # светодиод (выход; если нет — любой свободный вывод)
+charger    = "PA11"    # вход зарядки (с подтяжкой)
+vbat       = "PC0"     # напряжение батареи (АЦП)
+dc_left    = "PA1"     # ток звена левого моста (АЦП)
+dc_right   = "PC2"     # ток звена правого моста (АЦП)
+hall_left  = ["PC9", "PA12", "PC10"]   # U, V, W — левый мост (TIM8)
+hall_right = ["PB8", "PB7", "PB6"]   # U, V, W — правый мост (TIM1)
+
+[features]
+nojtag                 = false   # выводы JTAG (PA15, PB3, PB4) как обычные GPIO, SWD остаётся
+buzzer_active          = false   # активная пищалка (свой генератор): подавать уровень, а не меандр
+cur_calib_zero_vector  = false   # калибровать ток покоя при включённом мосте (AT32: иначе фантомный ток)
+
+[battery]   # калибровка: hoverflash.py calibrate-battery --volts V
+calib_voltage = 38.00
+calib_adc     = 1525
+
+[drive]     # направление: при газе вперёд левое колесо снаружи против часовой, правое по часовой
+invert_left  = false
+invert_right = false

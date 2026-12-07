@@ -44,29 +44,34 @@ class Variant:
     mcu: str | None = None                    # если разводка привязана к семейству МК
 
 
-def _v(num, title, boards, latch, buzzer, button, vbat, halls, dc, extra=None, mcu=None):
+def _from_board(b) -> Variant:
     pins = {p: ("af", "ШИМ") for p in PWM}
     pins.update({p: ("analog", "ток фазы") for p in PHASE_CUR})
-    pins.update({p: ("analog", "ток звена") for p in dc})
-    pins.update({p: ("in", "датчик Холла") for p in halls})
-    pins[latch] = ("latch", "самоподхват")
-    pins[buzzer] = ("out", "пищалка")
-    pins[button] = ("in", "кнопка")
-    pins[vbat] = ("analog", "батарея")
-    pins.update(extra or {})
-    return Variant(num, title, boards, pins, mcu)
+    pins.update({b.pins["dc_left"]: ("analog", "ток звена"), b.pins["dc_right"]: ("analog", "ток звена")})
+    pins.update({p: ("in", "датчик Холла") for p in [*b.hall_left, *b.hall_right]})
+    pins[b.pins["latch"]] = ("latch", "самоподхват")
+    pins[b.pins["buzzer"]] = ("out", "пищалка")
+    pins[b.pins["button"]] = ("in", "кнопка")
+    pins[b.pins["vbat"]] = ("analog", "батарея")
+    pins.setdefault(b.pins["led"], ("out", "светодиод"))
+    mcu = b.mcu if b.mcu == "at32f403" else None
+    return Variant(b.variant if b.variant is not None else -1, b.title, [b.name], pins, mcu)
 
 
-VARIANTS = [
-    _v(0, "стандартная плата FOC", ["stm32", "gd32"], latch="PA5", buzzer="PA4", button="PA1",
-       vbat="PC2", halls=HALLS_STD, dc=["PC0", "PC1"]),
-    _v(1, "вариант 1 FOC", ["alt1"], latch="PC15", buzzer="PC13", button="PB9",
-       vbat="PA1", halls=HALLS_STD, dc=["PC0", "PC1"]),
-    _v(2, "плата на AT32F403", ["at32"], latch="PC9", buzzer="PA15", button="PA1",
-       vbat="PC2", halls=["PB3", "PB4", "PB5", "PC10", "PC11", "PC12"], dc=["PC0", "PC1"], extra={"PC14": ("out", "светодиод")}, mcu="at32f403"),
-    _v(3, "GD32-плата с другой разводкой", ["gd32b"], latch="PC13", buzzer="PC15", button="PC14",
-       vbat="PC0", halls=["PB6", "PB7", "PB8", "PC9", "PC10", "PA12"], dc=["PA1", "PC2"]),
-]
+def load_variants() -> list[Variant]:
+    """Сигнатуры из файлов плат; платы с одинаковой разводкой (stm32/gd32) — одной строкой."""
+    from . import boards as boardsmod
+    out: dict[tuple, Variant] = {}
+    for b in boardsmod.all_boards():
+        v = _from_board(b)
+        key = tuple(sorted(v.pins.items()))
+        if key in out:
+            out[key].boards.append(b.name)
+        else:
+            out[key] = v
+    return list(out.values())
+
+
 # вес совпадения: выходы, аналог и альт. функции настраиваются намеренно; «вход» — состояние после сброса
 # «latch» — выход, на котором при включённой плате 1 (иначе плата бы выключилась): отличает
 # разводки, где те же выводы поменяны ролями (самоподхват/пищалка).
@@ -172,18 +177,18 @@ def identify(chip: Chip) -> int:
     log.info(f"Таймеры ШИМ включены: {', '.join(tim_on) or 'нет'};  "
              f"каналы АЦП в работе: {', '.join(f'{c}({ADC_PIN.get(c, '?')})' for c in sorted(b.adc_channels)) or 'нет'}\n")
 
-    results = sorted(((score(b, v), v) for v in VARIANTS), key=lambda x: -x[0][0])
+    results = sorted(((score(b, v), v) for v in load_variants()), key=lambda x: -x[0][0])
     log.info("Совпадение с известными разводками:")
     for (s, _rows), v in results:
         note = ""
         if v.mcu and v.mcu != chip.family:
             note = "  (разводка для другого МК)"
-        log.info(f"  вариант {v.num}  {s * 100:5.1f}%  {v.title}{note}")
+        log.info(f"  {'/'.join(v.boards):12} {s * 100:5.1f}%  {v.title}{note}")
 
     (best_s, rows), best = results[0]
     second = results[1][0][0]
     latch_ok = next(ok for pin, role, want, ok in rows if role == "самоподхват")
-    log.info(f"\nВариант {best.num} подробно:")
+    log.info(f"\nПлата {'/'.join(best.boards)} подробно:")
     for pin, role, want, ok in rows:
         if role in ("ШИМ", "ток фазы"):
             continue
@@ -197,10 +202,8 @@ def identify(chip: Chip) -> int:
     confident = best_s >= 0.9 and best_s - second >= 0.1 and latch_ok
     if confident and (not best.mcu or best.mcu == chip.family):
         boards = " или ".join(f"--board {x}" for x in best.boards)
-        log.info(f"\nИтог: ВАРИАНТ {best.num} ({best.title}). Сборка: hoverflash.py build ПРОФИЛЬ {boards}")
-        if best.num == 3:
-            log.info("  Вариант 3 проверен с моторами на одной плате; на новой плате первые запуски —\n"
-                     "  стендовой прошивкой (build bench + spin --search).")
+        log.info(f"\nИтог: {'/'.join(best.boards).upper()} ({best.title}). Сборка: hoverflash.py build ПРОФИЛЬ {boards}\n"
+                 "  На новой плате первые запуски моторов — стендовой прошивкой (build bench + spin --search).")
         return 0
     log.info("\nИтог: разводка НЕ совпадает уверенно ни с одним известным вариантом. Прошивать FOC нельзя,\n"
              "пока не найдены выводы. Кандидаты по настройке выводов:")
