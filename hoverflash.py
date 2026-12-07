@@ -19,6 +19,10 @@
   monitor          показывать состояние прошивки FOC на лету (--time, --interval)
   spin             СТЕНД (прошивка профиля bench): импульс газа <=1 с на малых оборотах,
                    --throttle N (<=100), --perm L R (порядок Холлов 0-5), --swap; --search — перебор
+  board list|show|new|set|header [ИМЯ] [ключ=значение ...]
+                   описания плат boards/<имя>.toml: выводы, Холлы, особенности, батарея, направление;
+                   new ИМЯ --from at32 — новая плата на основе известной
+  calibrate-battery --volts V   записать калибровку батареи (АЦП у работающей FOC при напряжении V)
   explain [LOG]    разобрать журнал из logs/ (по умолчанию — последний с ошибкой)
 
 Каждый запуск пишет журнал в logs/ (включая полный вывод openocd).
@@ -29,8 +33,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from hf import BACKUP_DIR, bench, build as buildmod, chip as chipmod, diag, identify, log, ocd
-from hf.profiles import BOARDS, PROFILES
+from hf import BACKUP_DIR, bench, boardcmd, build as buildmod, chip as chipmod, diag, identify, log, ocd
+from hf.profiles import PROFILES
+from hf import boards as boardsmod
 
 
 def existing_file(s: str) -> Path:
@@ -87,7 +92,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("profiles", help="список профилей сборки и плат")
     bd = sub.add_parser("build", help="собрать прошивку FOC по профилю")
     bd.add_argument("profile", choices=list(PROFILES))
-    bd.add_argument("--board", required=True, choices=list(BOARDS))
+    bd.add_argument("--board", required=True, help="плата: имя файла boards/<имя>.toml")
+    bd.add_argument("--legacy-variant", action="store_true",
+                    help="собрать по BOARD_VARIANT вместо файла платы (для сверки)")
     bd.add_argument("--foc-dir", type=Path, default=buildmod.DEFAULT_FOC_DIR)
     bd.add_argument("--cells", type=int, help="число банок батареи (10 = 36 В, 12 = 43 В)")
     bd.add_argument("--imax", type=int, help="макс. ток мотора, А")
@@ -104,7 +111,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--swap", action="store_true", help="переставить разъёмы Холлов между моторами (с --search: перебирать только этот случай)")
     sp.add_argument("--search", action="store_true", help="перебрать все порядки и привязки (12 импульсов)")
     sp.add_argument("--motor", choices=["L", "R"], required=True, help="какой мотор крутить: L или R")
+    sp.add_argument("--save", action="store_true",
+                    help="с --search: записать найденный порядок Холлов в файл платы")
     sp.add_argument("--rpm-max", type=int, default=60, help="автостоп выше этих оборотов (по умолчанию 60)")
+    bo = sub.add_parser("board", help="описания плат (boards/*.toml)")
+    bo.add_argument("action", choices=["list", "show", "new", "set", "header"])
+    bo.add_argument("name", nargs="?")
+    bo.add_argument("kv", nargs="*", metavar="ключ=значение")
+    bo.add_argument("--from", dest="base", help="для new: исходная плата (по умолчанию stm32)")
+    cb = sub.add_parser("calibrate-battery", help="калибровка напряжения батареи в файл платы")
+    cb.add_argument("--volts", type=float, required=True, help="реальное напряжение сейчас (по ЛБП/мультиметру), В")
     sub.add_parser("doctor", help="проверить окружение и ST-Link")
     ex = sub.add_parser("explain", help="разобрать журнал")
     ex.add_argument("logfile", nargs="?", type=existing_file)
@@ -133,13 +149,19 @@ def main() -> int:
             extra[k.strip()] = v.strip()
         try:
             buildmod.build(args.profile, args.board, foc_dir=args.foc_dir.expanduser(), extra_set=extra,
-                           extra_unset=args.unset, tag=args.tag)
+                           extra_unset=args.unset, tag=args.tag, legacy_variant=args.legacy_variant)
             return 0
         except buildmod.BuildError as e:
             log.error(str(e))
             return 1
     if args.cmd == "doctor":
         return diag.doctor()
+    if args.cmd == "board":
+        try:
+            return boardcmd.cmd_board(args.action, args.name, args.kv, args.base)
+        except boardsmod.BoardError as e:
+            log.error(str(e))
+            return 1
     if args.cmd == "explain":
         return explain_log(args.logfile)
     try:
@@ -166,14 +188,19 @@ def main() -> int:
         elif args.cmd == "verify":
             if not chipmod.verify(args.file):
                 return 1
+            if args.file.with_suffix(".elf").exists():
+                diag.record_flash(chip, args.file)     # совпало — запомнить, что прошито в эту плату
+                log.info("Записано в журнал прошитых плат (test/monitor найдут ELF).")
         elif args.cmd == "test":
             return diag.print_tests(diag.run_tests(chip, args.elf))
         elif args.cmd == "spin":
             if args.search:
                 return bench.search(chip, args.throttle, args.time, args.motor,
-                                    swaps=(1,) if args.swap else (0, 1), rpm_max=args.rpm_max)
+                                    swaps=(1,) if args.swap else (0, 1), rpm_max=args.rpm_max, save=args.save)
             return bench.spin(chip, args.throttle, args.time, tuple(args.perm), int(args.swap), args.motor,
                               rpm_max=args.rpm_max)
+        elif args.cmd == "calibrate-battery":
+            return boardcmd.calibrate_battery(chip, args.volts)
         elif args.cmd == "monitor":
             diag.monitor(chip, args.elf, args.time, args.interval)
         return 0

@@ -259,7 +259,8 @@ def _score(r: Result) -> float:
     return abs(r.rpm) / (1 + r.amp) / (1 + r.jitter / max(abs(r.rpm), 1))
 
 
-def search(chip: Chip, throttle: int, run_s: float, motor: str, swaps=(0, 1), rpm_max: int = 60) -> int:
+def search(chip: Chip, throttle: int, run_s: float, motor: str, swaps=(0, 1), rpm_max: int = 60,
+           save: bool = False) -> int:
     """Перебор для одного мотора: привязки разъёмов (2 или заданная) × 6 порядков Холлов."""
     sy = _check_fw(chip)
     side, _mask, name = MOTORS[motor]
@@ -292,6 +293,12 @@ def search(chip: Chip, throttle: int, run_s: float, motor: str, swaps=(0, 1), rp
              f"порядок {PERMS[p]}.\nПовтор: hoverflash.py spin --motor {motor} --perm {perm[0]} {perm[1]}"
              + (" --swap" if swap else ""))
     second = [k for k in ranked[1:] if _score(res[k]) > 0.7 * _score(res[best])]
+    if save and not second:
+        from .boardcmd import save_hall_search
+        save_hall_search(chip, side, p, bool(swap))
+    elif save:
+        log.info("  Не сохраняю: есть близкий второй вариант — проверьте оба через spin и запишите вручную\n"
+                 "  (hoverflash.py board set ПЛАТА hall_left=... / hall_right=...).")
     if second:
         k = second[0]
         log.info(f"  Близкий второй вариант: {PERMS[k[1]]}{' (разъёмы переставлены)' if k[0] else ''} — "
