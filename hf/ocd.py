@@ -28,6 +28,14 @@ proc halt_quiet {} {
   safe_halt
   for {set n 0} {$n < 7} {incr n} { catch { mww [expr {0x40020008 + 20 * $n}] 0 } }
   for {set n 0} {$n < 5} {incr n} { catch { mww [expr {0x40020408 + 20 * $n}] 0 } }
+  # ...and interrupts: a pending FOC interrupt taken while openocd's flash algorithm runs
+  # ends up in erased flash -> "timeout waiting for algorithm" (seen on an STM32 board).
+  catch { mww 0xE000E010 0 }                                         ;# SysTick off
+  for {set n 0} {$n < 3} {incr n} {
+    catch { mww [expr {0xE000E180 + 4 * $n}] 0xFFFFFFFF }            ;# NVIC ICER: disable
+    catch { mww [expr {0xE000E280 + 4 * $n}] 0xFFFFFFFF }            ;# NVIC ICPR: clear pending
+  }
+  catch { reg primask 1 }
 }
 proc try32 {key a} {
   if {[catch {set v [read_memory $a 32 1]}]} { echo "@@$key=ERR" } else { echo [format "@@%s=0x%08x" $key $v] }
