@@ -14,7 +14,10 @@ from . import FIRMWARE_DIR, log
 from . import boards as boardsmod
 from .profiles import PROFILES, QUICK
 
-DEFAULT_FOC_DIR = Path.home() / "work" / "hoverboard-firmware-hack-FOC"
+from . import ROOT
+
+# FOC — подмодуль foc/ (форк с ветками плат); --foc-dir или HOVERFLASH_FOC_DIR — другая копия исходников
+DEFAULT_FOC_DIR = Path(os.environ.get("HOVERFLASH_FOC_DIR", ROOT / "foc"))
 
 
 class BuildError(Exception):
@@ -66,7 +69,8 @@ def build(profile: str, board: str, *, foc_dir: Path = DEFAULT_FOC_DIR, extra_se
     if legacy_variant and brd.variant is None:
         raise BuildError(f"у платы {board} нет соответствующего BOARD_VARIANT")
     if not (foc_dir / "Makefile").is_file():
-        raise BuildError(f"исходники FOC не найдены: {foc_dir}")
+        raise BuildError(f"исходники FOC не найдены: {foc_dir}"
+                         + (" (git submodule update --init)" if foc_dir == ROOT / "foc" else ""))
     if not shutil.which("arm-none-eabi-gcc"):
         raise BuildError("нет компилятора arm-none-eabi-gcc (sudo apt install gcc-arm-none-eabi)")
 

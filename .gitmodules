@@ -1,0 +1,4 @@
+[submodule "foc"]
+	path = foc
+	url = ../hoverboard-firmware-hack-FOC
+	branch = at32-board-variant
