@@ -3,3 +3,4 @@ logs/
 firmware/
 __pycache__/
 *.pyc
+CLAUDE.md
