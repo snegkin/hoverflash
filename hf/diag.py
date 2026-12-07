@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import FIRMWARE_DIR, log, ocd
+from . import elf as elfmod
 from .chip import Chip
 from .errors import decode_errcode
 from .i18n import _
@@ -65,16 +66,7 @@ def board_pins(chip: Chip, meta: dict) -> dict:
 # ----------------------------------------------------------------------------- ELF and flashed firmware records
 
 def symbols(elf: Path) -> dict[str, int]:
-    nm = shutil.which("arm-none-eabi-nm")
-    if not nm:
-        raise SystemExit(_("no arm-none-eabi-nm (sudo apt install binutils-arm-none-eabi)"))
-    out = subprocess.run([nm, str(elf)], capture_output=True, text=True, check=True).stdout
-    syms = {}
-    for line in out.splitlines():
-        parts = line.split()
-        if len(parts) == 3 and parts[1] in "bBdD":
-            syms[parts[2]] = int(parts[0], 16)
-    return syms
+    return elfmod.symbols(elf)
 
 
 def record_flash(chip: Chip, fw: Path) -> None:
@@ -103,12 +95,10 @@ def find_elf(chip: Chip, elf: Path | None) -> tuple[Path, dict]:
 
 def elf_matches_flash(elf: Path) -> bool:
     """Compare the vector table (first 256 bytes) of the firmware and the flash."""
-    objcopy = shutil.which("arm-none-eabi-objcopy")
     with tempfile.TemporaryDirectory() as td:
-        binp, rb = Path(td) / "e.bin", Path(td) / "rb.bin"
-        subprocess.run([objcopy, "-O", "binary", str(elf), str(binp)], check=True)
+        rb = Path(td) / "rb.bin"
         ocd.run(f"dump_image {ocd.tcl_path(rb)} 0x08000000 256\necho @@OK=1\n")
-        return binp.read_bytes()[:256] == rb.read_bytes()[:256]
+        return elfmod.Elf(elf).image()[:256] == rb.read_bytes()[:256]
 
 
 # ----------------------------------------------------------------------------- snapshot
