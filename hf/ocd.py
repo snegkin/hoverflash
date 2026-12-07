@@ -21,6 +21,14 @@ proc pwm_off {} {
   }
 }
 proc safe_halt {} { pwm_off; halt }
+# For flash writes: a halted core does not stop DMA - running firmware (FOC: ADC->DMA from the
+# PWM timer) keeps writing into SRAM, i.e. into openocd's flash-loader buffer, corrupting the
+# image in 20-byte chunks. Disable all DMA channels after halt (the MCU is reset afterwards).
+proc halt_quiet {} {
+  safe_halt
+  for {set n 0} {$n < 7} {incr n} { catch { mww [expr {0x40020008 + 20 * $n}] 0 } }
+  for {set n 0} {$n < 5} {incr n} { catch { mww [expr {0x40020408 + 20 * $n}] 0 } }
+}
 proc try32 {key a} {
   if {[catch {set v [read_memory $a 32 1]}]} { echo "@@$key=ERR" } else { echo [format "@@%s=0x%08x" $key $v] }
 }

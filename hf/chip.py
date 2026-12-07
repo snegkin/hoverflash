@@ -185,7 +185,7 @@ proc wait_bsy {} {
   }
   echo "@@ERROR=FLASH BSY timeout"; exit
 }
-safe_halt
+halt_quiet
 mww $KEYR 0x45670123
 mww $KEYR 0xCDEF89AB
 if {[r32 $CTRL] & 0x80} { echo "@@ERROR=не удалось разблокировать FPEC"; exit }
@@ -207,7 +207,7 @@ echo "@@WRITTEN=1"
 """
 
 STM32_FLASH_TCL = r"""
-safe_halt
+halt_quiet
 flash probe 0
 flash write_image erase FWFILE 0x08000000 bin
 echo "@@WRITTEN=1"
@@ -259,7 +259,7 @@ def unlock(chip: Chip, *, assume_yes: bool) -> None:
         log.info("Защита уже выключена, ничего не делаю.")
         return
     confirm("Снятие защиты БЕЗВОЗВРАТНО сотрёт всю флеш-память (заводскую прошивку). Продолжить?", assume_yes)
-    ocd.run("safe_halt\nstm32f1x unlock 0\necho @@OK=1\n", timeout=120)
+    ocd.run("halt_quiet\nstm32f1x unlock 0\necho @@OK=1\n", timeout=120)
     log.info("Защита снята, флеш стёрта. Новые настройки вступят в силу после перезапуска питания.")
 
 
