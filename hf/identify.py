@@ -1,9 +1,9 @@
-"""Определение разводки платы по настройке выводов работающей прошивки.
+"""Board pinout detection from the pin setup of the running firmware.
 
-Только чтение регистров периферии, ядро не останавливается. Работает и при включённой
-защите от чтения: защита закрывает флеш, но не регистры GPIO/таймеров/АЦП.
-Сравнивает режимы выводов (выход / вход / аналог / альт. функция) с известными
-разводками FOC (BOARD_VARIANT 0-3).
+Peripheral registers are only read, the core is not halted. Works with read protection on:
+it locks the flash, not the GPIO/timer/ADC registers.
+Compares pin modes (output / input / analog / alternate function) with the pinouts
+of the known board files (boards/*.toml).
 """
 
 import json
@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 from . import LOG_DIR, log, ocd
 from .chip import Chip
+from .i18n import N_, _
 
 PORTS = {"A": 0x40010800, "B": 0x40010C00, "C": 0x40011000, "D": 0x40011400}
 RESET_CR = 0x44444444
@@ -27,12 +28,13 @@ for _n, _b in (("ADC1", 0x40012400), ("ADC2", 0x40012800), ("ADC3", 0x40013C00))
     REGS.update({f"{_n}_CR2": _b + 0x08, f"{_n}_SQR1": _b + 0x2C, f"{_n}_SQR2": _b + 0x30,
                  f"{_n}_SQR3": _b + 0x34, f"{_n}_JSQR": _b + 0x38})
 
-# канал АЦП -> вывод (STM32F103/GD32F103/AT32F403, корпус 64 вывода)
+# ADC channel -> pin (STM32F103/GD32F103/AT32F403, 64-pin package)
 ADC_PIN = {**{c: f"PA{c}" for c in range(8)}, 8: "PB0", 9: "PB1", **{10 + i: f"PC{i}" for i in range(6)}}
 
 PWM = ["PA8", "PA9", "PA10", "PB13", "PB14", "PB15", "PC6", "PC7", "PC8", "PA7", "PB0", "PB1"]
 PHASE_CUR = ["PA0", "PC3", "PC4", "PC5"]
 HALLS_STD = ["PB5", "PB6", "PB7", "PC10", "PC11", "PC12"]
+ROLE_PWM, ROLE_PHASE, ROLE_LATCH = N_("PWM"), N_("phase current"), N_("power latch")
 
 
 @dataclass
@@ -40,26 +42,26 @@ class Variant:
     num: int
     title: str
     boards: list[str]
-    pins: dict[str, tuple[str, str]]          # вывод -> (ожидаемый режим, назначение)
-    mcu: str | None = None                    # если разводка привязана к семейству МК
+    pins: dict[str, tuple[str, str]]          # pin -> (expected mode, role)
+    mcu: str | None = None                    # if the pinout is tied to an MCU family
 
 
 def _from_board(b) -> Variant:
-    pins = {p: ("af", "ШИМ") for p in PWM}
-    pins.update({p: ("analog", "ток фазы") for p in PHASE_CUR})
-    pins.update({b.pins["dc_left"]: ("analog", "ток звена"), b.pins["dc_right"]: ("analog", "ток звена")})
-    pins.update({p: ("in", "датчик Холла") for p in [*b.hall_left, *b.hall_right]})
-    pins[b.pins["latch"]] = ("latch", "самоподхват")
-    pins[b.pins["buzzer"]] = ("out", "пищалка")
-    pins[b.pins["button"]] = ("in", "кнопка")
-    pins[b.pins["vbat"]] = ("analog", "батарея")
-    pins.setdefault(b.pins["led"], ("out", "светодиод"))
+    pins = {p: ("af", ROLE_PWM) for p in PWM}
+    pins.update({p: ("analog", ROLE_PHASE) for p in PHASE_CUR})
+    pins.update({b.pins["dc_left"]: ("analog", N_("DC current")), b.pins["dc_right"]: ("analog", N_("DC current"))})
+    pins.update({p: ("in", N_("hall sensor")) for p in [*b.hall_left, *b.hall_right]})
+    pins[b.pins["latch"]] = ("latch", ROLE_LATCH)
+    pins[b.pins["buzzer"]] = ("out", N_("buzzer"))
+    pins[b.pins["button"]] = ("in", N_("button"))
+    pins[b.pins["vbat"]] = ("analog", N_("battery"))
+    pins.setdefault(b.pins["led"], ("out", N_("LED")))
     mcu = b.mcu if b.mcu == "at32f403" else None
     return Variant(b.variant if b.variant is not None else -1, b.title, [b.name], pins, mcu)
 
 
 def load_variants() -> list[Variant]:
-    """Сигнатуры из файлов плат; платы с одинаковой разводкой (stm32/gd32) — одной строкой."""
+    """Signatures from the board files; boards with the same pinout (stm32/gd32) share one line."""
     from . import boards as boardsmod
     out: dict[tuple, Variant] = {}
     for b in boardsmod.all_boards():
@@ -72,10 +74,10 @@ def load_variants() -> list[Variant]:
     return list(out.values())
 
 
-# вес совпадения: выходы, аналог и альт. функции настраиваются намеренно; «вход» — состояние после сброса
-# «latch» — выход, на котором при включённой плате 1 (иначе плата бы выключилась): отличает
-# разводки, где те же выводы поменяны ролями (самоподхват/пищалка).
-# Вход, настроенный прошивкой как выход/альт. функция, — явное противоречие: вес как у выхода.
+# match weight: outputs, analog and alternate functions are set up on purpose; "input" is the reset state.
+# "latch" is an output that reads 1 while the board is on (else it would have turned off): it tells apart
+# pinouts where the same pins swap roles (latch/buzzer).
+# An expected input configured by the firmware as output/AF is a clear contradiction: weighted like an output.
 WEIGHT = {"latch": 4, "out": 3, "analog": 2, "af": 1, "in": 1}
 
 
@@ -109,7 +111,7 @@ def read_board() -> Board:
             for i in range(8):
                 b.pin_mode[f"P{p}{off + i}"] = mode_of((v >> (4 * i)) & 0xF)
     for adc in ("ADC1", "ADC2", "ADC3"):
-        if not regs.get(f"{adc}_CR2", 0) & 1:          # АЦП не включён
+        if not regs.get(f"{adc}_CR2", 0) & 1:          # ADC not enabled
             continue
         sqr1, sqr2, sqr3 = (regs.get(f"{adc}_SQR{i}", 0) for i in (1, 2, 3))
         n = ((sqr1 >> 20) & 0xF) + 1
@@ -136,7 +138,7 @@ def _matches(board: Board, pin: str, want: str) -> bool:
     if want == "af":
         return got in ("af", "af_od")
     if want == "analog":
-        # аналоговый режим вывода или канал включён в последовательность АЦП
+        # analog pin mode or the channel is in an ADC sequence
         ch = next((c for c, p in ADC_PIN.items() if p == pin), None)
         return got == "analog" or (ch is not None and ch in board.adc_channels)
     return got == "in"
@@ -158,58 +160,62 @@ def score(board: Board, var: Variant) -> tuple[float, list[tuple[str, str, str, 
 
 def identify(chip: Chip) -> int:
     if chip.core == "Cortex-M0":
-        log.info("Ядро Cortex-M0: это, скорее всего, плата из двух половин (Gen2, GD32F130/STM32F030 и т.п.).\n"
-                 "hoverboard-firmware-hack-FOC для неё не подходит — см. RoboDurden/Hoverboard-Firmware-Hack-Gen2.x.")
+        log.info(_("Cortex-M0 core: most likely a split board (Gen2, GD32F130/STM32F030 etc.).\n"
+                   "hoverboard-firmware-hack-FOC does not fit it — see RoboDurden/Hoverboard-Firmware-Hack-Gen2.x."))
         return 1
     b = read_board()
     out = LOG_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}_identify_{chip.uid or 'nouid'}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"chip": chip.name, "uid": chip.uid, "regs": {k: f"0x{v:08x}" for k, v in b.regs.items()},
                                "adc_channels": sorted(b.adc_channels)}, indent=2))
-    log.debug(f"Регистры сохранены: {out}")
+    log.debug(f"registers saved: {out}")
 
     if b.blank():
-        log.info("Все выводы в состоянии после сброса — прошивка не запущена (МК стёрт, или плату включили\n"
-                 "удержанием кнопки без прошивки). Разводку определить нельзя: нужна работающая прошивка.")
+        log.info(_("All pins are in the reset state — no firmware running (the MCU is erased, or the board is held\n"
+                   "on by the button without firmware). The pinout cannot be detected: running firmware is needed."))
         return 1
 
     tim_on = [t for t in ("TIM1", "TIM8") if b.regs.get(f"{t}_CR1", 0) & 1]
-    log.info(f"Таймеры ШИМ включены: {', '.join(tim_on) or 'нет'};  "
-             f"каналы АЦП в работе: {', '.join(f'{c}({ADC_PIN.get(c, '?')})' for c in sorted(b.adc_channels)) or 'нет'}\n")
+    log.info(_("PWM timers on: {timers};  ADC channels in use: {channels}\n").format(
+        timers=", ".join(tim_on) or _("none"),
+        channels=", ".join(f"{c}({ADC_PIN.get(c, '?')})" for c in sorted(b.adc_channels)) or _("none")))
 
     results = sorted(((score(b, v), v) for v in load_variants()), key=lambda x: -x[0][0])
-    log.info("Совпадение с известными разводками:")
+    log.info(_("Match with known pinouts:"))
     for (s, _rows), v in results:
         note = ""
         if v.mcu and v.mcu != chip.family:
-            note = "  (разводка для другого МК)"
+            note = _("  (pinout for another MCU)")
         log.info(f"  {'/'.join(v.boards):12} {s * 100:5.1f}%  {v.title}{note}")
 
     (best_s, rows), best = results[0]
     second = results[1][0][0]
-    latch_ok = next(ok for pin, role, want, ok in rows if role == "самоподхват")
-    log.info(f"\nПлата {'/'.join(best.boards)} подробно:")
+    latch_ok = next(ok for pin, role, want, ok in rows if role == ROLE_LATCH)
+    log.info(_("\nBoard {name} in detail:").format(name="/".join(best.boards)))
     for pin, role, want, ok in rows:
-        if role in ("ШИМ", "ток фазы"):
+        if role in (ROLE_PWM, ROLE_PHASE):
             continue
         got = b.pin_mode.get(pin, "?")
         if want == "latch":
             want, got = "out=1", f"{got}={odr_bit(b, pin)}"
-        log.info(f"  {'✔' if ok else '✘'} {pin:5} {role:13} ожидается {want:6} есть {got}")
-    pwm_ok = sum(ok for pin, role, want, ok in rows if role == "ШИМ")
-    log.info(f"  ШИМ-выводы в режиме альт. функции: {pwm_ok}/{len(PWM)}")
+        log.info(_("  {mark} {pin:5} {role:13} expected {want:6} got {got}").format(
+            mark="✔" if ok else "✘", pin=pin, role=_(role), want=want, got=got))
+    pwm_ok = sum(ok for pin, role, want, ok in rows if role == ROLE_PWM)
+    log.info(_("  PWM pins in alternate function mode: {ok}/{n}").format(ok=pwm_ok, n=len(PWM)))
 
     confident = best_s >= 0.9 and best_s - second >= 0.1 and latch_ok
     if confident and (not best.mcu or best.mcu == chip.family):
-        boards = " или ".join(f"--board {x}" for x in best.boards)
-        log.info(f"\nИтог: {'/'.join(best.boards).upper()} ({best.title}). Сборка: hoverflash.py build ПРОФИЛЬ {boards}\n"
-                 "  На новой плате первые запуски моторов — стендовой прошивкой (build bench + spin --search).")
+        boards = _(" or ").join(f"--board {x}" for x in best.boards)
+        log.info(_("\nResult: {name} ({title}). Build: hoverflash.py build PROFILE {boards}\n"
+                   "  On a new board run the motors first with the bench firmware (build bench + spin --search).").format(
+            name="/".join(best.boards).upper(), title=best.title, boards=boards))
         return 0
-    log.info("\nИтог: разводка НЕ совпадает уверенно ни с одним известным вариантом. Прошивать FOC нельзя,\n"
-             "пока не найдены выводы. Кандидаты по настройке выводов:")
+    log.info(_("\nResult: the pinout does NOT confidently match any known one. Do not flash FOC\n"
+               "until the pins are found. Candidates by pin setup:"))
     outs = [p for p, m in sorted(b.pin_mode.items()) if m in ("out", "out_od") and p not in PWM]
     ana = [p for p, m in sorted(b.pin_mode.items()) if m == "analog"]
-    log.info(f"  выходы (самоподхват, пищалка, светодиод): {', '.join(outs) or '—'}\n"
-             f"  аналоговые (токи, батарея):              {', '.join(ana) or '—'}\n"
-             f"  регистры сохранены в {out}")
+    log.info(_("  outputs (latch, buzzer, LED): {outs}\n"
+               "  analog (currents, battery):   {ana}\n"
+               "  registers saved to {path}").format(outs=", ".join(outs) or "—", ana=", ".join(ana) or "—", path=out))
+    log.info(_("  For a new board: hoverflash.py board new NAME --from CLOSEST latch=... buzzer=..."))
     return 2

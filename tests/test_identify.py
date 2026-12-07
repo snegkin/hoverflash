@@ -1,6 +1,6 @@
-"""Проверка identify на сохранённых регистрах реальных плат (без адаптера).
+"""identify checked against saved registers of real boards (no adapter).
 
-Запуск: python3 -m unittest discover -s tests
+Run: python3 -m unittest discover -s tests
 """
 import unittest
 from unittest import mock
@@ -8,7 +8,7 @@ from unittest import mock
 from hf import identify
 from hf.chip import Chip
 
-# GD32F103-плата №4 с заводской (защищённой) прошивкой, прочитано 2026-12-07
+# GD32F103 board #4 with its stock (protected) firmware, read 2026-12-07
 GD32B_STOCK = {
     "APB2EN": 0x0000ae3d, "AFIO_MAPR": 0x02008000,
     "TIM1_CR1": 0xd5, "TIM1_CCER": 0xddd, "TIM1_BDTR": 0x1064,

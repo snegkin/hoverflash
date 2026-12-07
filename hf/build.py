@@ -1,4 +1,4 @@
-"""Сборка прошивки hoverboard-firmware-hack-FOC по профилю во временной копии исходников."""
+"""Build hoverboard-firmware-hack-FOC for a profile in a temporary copy of the sources."""
 
 import hashlib
 import json
@@ -12,11 +12,11 @@ from pathlib import Path
 
 from . import FIRMWARE_DIR, log
 from . import boards as boardsmod
+from . import ROOT
+from .i18n import _
 from .profiles import PROFILES, QUICK
 
-from . import ROOT
-
-# FOC — подмодуль foc/ (форк с ветками плат); --foc-dir или HOVERFLASH_FOC_DIR — другая копия исходников
+# FOC is the foc/ submodule (fork with the board branches); --foc-dir or HOVERFLASH_FOC_DIR — another copy
 DEFAULT_FOC_DIR = Path(os.environ.get("HOVERFLASH_FOC_DIR", ROOT / "foc"))
 
 
@@ -43,36 +43,36 @@ def unset_define(text: str, name: str) -> tuple[str, int]:
 
 
 def apply_config(cfg: str, variant: str, sets: dict, unsets: list) -> str:
-    # выбрать вариант: все VARIANT_* в блоке выбора закомментированы, нужный передаётся через -D
+    # the variant itself: all VARIANT_* in the selection block are commented out, the chosen one is passed with -D
     for name, value in sets.items():
         cfg, n = set_define(cfg, name, value)
         if n == 0:
-            raise BuildError(f"в config.h нет '#define {name}' — опция не применена")
-        log.debug(f"config: {name} = {value!r} ({n} мест)")
+            raise BuildError(_("config.h has no '#define {name}' — option not applied").format(name=name))
+        log.debug(f"config: {name} = {value!r} ({n} places)")
     for name in unsets:
         cfg, n = unset_define(cfg, name)
-        log.debug(f"config: {name} выключено ({n} мест)")
+        log.debug(f"config: {name} off ({n} places)")
     return cfg
 
 
 def build(profile: str, board: str, *, foc_dir: Path = DEFAULT_FOC_DIR, extra_set: dict | None = None,
           extra_unset: list | None = None, tag: str | None = None, jobs: int | None = None,
           legacy_variant: bool = False) -> Path:
-    """Собрать прошивку. Плата — из boards/<board>.toml (FOC с BOARD_CUSTOM и сгенерированным
-    board_custom.h); legacy_variant=True — по старому BOARD_VARIANT из файла платы (для сверки)."""
+    """Build firmware. The board comes from boards/<board>.toml (FOC with BOARD_CUSTOM and a generated
+    board_custom.h); legacy_variant=True builds with the old BOARD_VARIANT from the board file (for comparison)."""
     if profile not in PROFILES:
-        raise BuildError(f"неизвестный профиль {profile}; есть: {', '.join(PROFILES)}")
+        raise BuildError(_("unknown profile {name}; known: {known}").format(name=profile, known=", ".join(PROFILES)))
     try:
         brd = boardsmod.load(board)
     except boardsmod.BoardError as e:
         raise BuildError(str(e))
     if legacy_variant and brd.variant is None:
-        raise BuildError(f"у платы {board} нет соответствующего BOARD_VARIANT")
+        raise BuildError(_("board {name} has no matching BOARD_VARIANT").format(name=board))
     if not (foc_dir / "Makefile").is_file():
-        raise BuildError(f"исходники FOC не найдены: {foc_dir}"
+        raise BuildError(_("FOC sources not found: {path}").format(path=foc_dir)
                          + (" (git submodule update --init)" if foc_dir == ROOT / "foc" else ""))
     if not shutil.which("arm-none-eabi-gcc"):
-        raise BuildError("нет компилятора arm-none-eabi-gcc (sudo apt install gcc-arm-none-eabi)")
+        raise BuildError(_("no arm-none-eabi-gcc compiler (sudo apt install gcc-arm-none-eabi)"))
 
     prof = PROFILES[profile]
     sets = dict(prof["set"], **boardsmod.build_defines(brd), **(extra_set or {}))
@@ -81,9 +81,12 @@ def build(profile: str, board: str, *, foc_dir: Path = DEFAULT_FOC_DIR, extra_se
     commit = _git(foc_dir, "rev-parse", "--short", "HEAD") or "unknown"
     dirty = bool(_git(foc_dir, "status", "--porcelain", "--untracked-files=no"))
     name = f"{profile}_{board}" + (f"_{tag}" if tag else "")
-    log.info(f"Сборка: профиль '{profile}' ({prof['title']})\n"
-             f"        плата {board}: {brd.title}" + (f" (BOARD_VARIANT={brd.variant})" if legacy_variant else " (BOARD_CUSTOM)") + "\n"
-             f"        FOC {foc_dir} @ {commit}{' (+ незакоммиченные изменения)' if dirty else ''}")
+    log.info(_("Build: profile '{profile}' ({title})\n"
+               "       board {board}: {board_title} ({how})\n"
+               "       FOC {foc} @ {commit}{dirty}").format(
+        profile=profile, title=_(prof["title"]), board=board, board_title=brd.title,
+        how=f"BOARD_VARIANT={brd.variant}" if legacy_variant else "BOARD_CUSTOM",
+        foc=foc_dir, commit=commit, dirty=_(" (+ uncommitted changes)") if dirty else ""))
 
     with tempfile.TemporaryDirectory(prefix="hoverflash-build-") as td:
         src = Path(td) / "src"
@@ -102,7 +105,7 @@ def build(profile: str, board: str, *, foc_dir: Path = DEFAULT_FOC_DIR, extra_se
         log.debug(proc.stdout[-4000:] + proc.stderr[-4000:])
         if proc.returncode != 0:
             errs = [l for l in (proc.stdout + proc.stderr).splitlines() if " error" in l or "Error" in l]
-            raise BuildError("ошибка компиляции:\n  " + "\n  ".join(errs[:15]))
+            raise BuildError(_("compilation failed:") + "\n  " + "\n  ".join(errs[:15]))
         FIRMWARE_DIR.mkdir(parents=True, exist_ok=True)
         out_bin = FIRMWARE_DIR / f"{name}.bin"
         shutil.copy2(src / "build" / "hover.bin", out_bin)
@@ -117,18 +120,19 @@ def build(profile: str, board: str, *, foc_dir: Path = DEFAULT_FOC_DIR, extra_se
         "sha256": hashlib.sha256(out_bin.read_bytes()).hexdigest(),
     }
     (FIRMWARE_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
-    log.info(f"Готово: {out_bin} ({meta['size']} байт)\n  Подключение: {prof['wiring']}")
+    log.info(_("Done: {path} ({size} bytes)\n  Wiring: {wiring}").format(
+        path=out_bin, size=meta["size"], wiring=_(prof["wiring"])))
     return out_bin
 
 
 def list_profiles() -> str:
-    lines = ["Профили:"]
+    lines = [_("Profiles:")]
     for k, p in PROFILES.items():
-        lines.append(f"  {k:16} {p['title']}")
-    lines.append("Платы (boards/*.toml):")
+        lines.append(f"  {k:16} {_(p['title'])}")
+    lines.append(_("Boards (boards/*.toml):"))
     for b in boardsmod.all_boards():
         lines.append(f"  {b.name:16} {b.title}")
-    lines.append("Быстрые опции: " + ", ".join(f"--{k}" for k in QUICK))
+    lines.append(_("Quick options: ") + ", ".join(f"--{k}" for k in QUICK))
     return "\n".join(lines)
 
 

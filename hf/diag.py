@@ -1,6 +1,6 @@
-"""Диагностика работающей прошивки FOC: чтение переменных по адресам из ELF, мониторинг, автотест.
+"""Diagnostics of running FOC firmware: reading variables at ELF addresses, monitoring, self-test.
 
-Ядро НЕ останавливается — переменные читаются на лету через отладочный порт, плата работает как обычно.
+The core is NOT halted — variables are read on the fly through the debug port, the board keeps working.
 """
 
 import json
@@ -15,22 +15,23 @@ from pathlib import Path
 from . import FIRMWARE_DIR, log, ocd
 from .chip import Chip
 from .errors import decode_errcode
+from .i18n import _
 
 FLASHED_DB = FIRMWARE_DIR / "flashed.json"
 
-# переменная: (размер в байтах, знаковая)
+# variable: (size in bytes, signed)
 SCALARS = {
-    "batVoltageCalib": (2, True),     # В*100
-    "batVoltage": (2, True),          # сырое АЦП после фильтра
+    "batVoltageCalib": (2, True),     # V*100
+    "batVoltage": (2, True),          # raw ADC after the filter
     "board_temp_deg_c": (2, True),    # °C*10
     "main_loop_counter": (4, False),
-    "buzzerTimer": (4, False),        # инкремент в прерывании 16 кГц
+    "buzzerTimer": (4, False),        # incremented in the 16 kHz interrupt
     "enable": (1, False),
     "timeoutFlgADC": (1, False),
     "timeoutFlgSerial": (1, False),
     "speedAvg": (2, True),
 }
-# смещения в структурах контроллера (Inc/BLDC_controller.h)
+# offsets in the controller structures (Inc/BLDC_controller.h)
 EXTY = {"errCode": (6, 1, False), "n_mot": (8, 2, True), "iq": (12, 2, True), "id": (14, 2, True)}
 EXTU = {"hallA": (4, 1, False), "hallB": (5, 1, False), "hallC": (6, 1, False)}
 ADC_FIELDS = ["dcr", "dcl", "rlA", "rlB", "rrB", "rrC", "batt1", "l_tx2", "temp", "l_rx2"]
@@ -38,7 +39,7 @@ INPUT = {"raw": (0, 2, True), "cmd": (2, 2, True), "typ": (4, 1, False), "min": 
 
 GPIO = {"A": 0x40010800, "B": 0x40010C00, "C": 0x40011000}
 IDR, ODR = 0x08, 0x0C
-# BOARD_VARIANT -> выводы самоподхвата (выход) и кнопки (вход): (порт, бит)
+# BOARD_VARIANT -> power latch (output) and button (input) pins: (port, bit)
 PINS = {
     0: {"latch": ("A", 5), "button": ("A", 1)},
     1: {"latch": ("C", 15), "button": ("B", 9)},
@@ -48,7 +49,7 @@ PINS = {
 
 
 def board_pins(chip: Chip, meta: dict) -> dict:
-    """Выводы самоподхвата и кнопки: из файла платы собранной прошивки, иначе — по BOARD_VARIANT."""
+    """Latch and button pins: from the board file of the built firmware, else by BOARD_VARIANT."""
     from . import boards as boardsmod
     name = meta.get("board")
     if name:
@@ -61,12 +62,12 @@ def board_pins(chip: Chip, meta: dict) -> dict:
     return PINS.get(int(v) if v is not None else chip.board_variant, PINS[0])
 
 
-# ----------------------------------------------------------------------------- ELF и учёт прошитого
+# ----------------------------------------------------------------------------- ELF and flashed firmware records
 
 def symbols(elf: Path) -> dict[str, int]:
     nm = shutil.which("arm-none-eabi-nm")
     if not nm:
-        raise SystemExit("нет arm-none-eabi-nm (sudo apt install binutils-arm-none-eabi)")
+        raise SystemExit(_("no arm-none-eabi-nm (sudo apt install binutils-arm-none-eabi)"))
     out = subprocess.run([nm, str(elf)], capture_output=True, text=True, check=True).stdout
     syms = {}
     for line in out.splitlines():
@@ -90,18 +91,18 @@ def find_elf(chip: Chip, elf: Path | None) -> tuple[Path, dict]:
         db = json.loads(FLASHED_DB.read_text()) if FLASHED_DB.exists() else {}
         rec = db.get(chip.uid or "unknown")
         if not rec or not rec.get("elf"):
-            raise SystemExit("Не знаю, какая прошивка записана в эту плату. Прошейте её через hoverflash flash "
-                             "(файл из firmware/) или укажите --elf ПУТЬ.elf")
+            raise SystemExit(_("I do not know which firmware this board runs. Flash it with hoverflash flash "
+                               "(a file from firmware/), check it with verify, or pass --elf PATH.elf"))
         elf = Path(rec["elf"])
     if not elf.exists():
-        raise SystemExit(f"ELF не найден: {elf}")
+        raise SystemExit(_("ELF not found: {path}").format(path=elf))
     meta_path = elf.with_suffix(".json")
     meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
     return elf, meta
 
 
 def elf_matches_flash(elf: Path) -> bool:
-    """Сравнить таблицу векторов (первые 256 байт) прошивки и флеш-памяти."""
+    """Compare the vector table (first 256 bytes) of the firmware and the flash."""
     objcopy = shutil.which("arm-none-eabi-objcopy")
     with tempfile.TemporaryDirectory() as td:
         binp, rb = Path(td) / "e.bin", Path(td) / "rb.bin"
@@ -110,7 +111,7 @@ def elf_matches_flash(elf: Path) -> bool:
         return binp.read_bytes()[:256] == rb.read_bytes()[:256]
 
 
-# ----------------------------------------------------------------------------- чтение снимка
+# ----------------------------------------------------------------------------- snapshot
 
 def _tcl_snapshot(syms: dict[str, int], pins: dict) -> str:
     lines = []
@@ -119,23 +120,23 @@ def _tcl_snapshot(syms: dict[str, int], pins: dict) -> str:
         w = {1: 8, 2: 16, 4: 32}[size]
         lines.append(f'tryN {key} 0x{addr:08x} {w} 1')
 
-    for name, (size, _) in SCALARS.items():
+    for name, (size, _signed_) in SCALARS.items():
         if name in syms:
             rd(name, syms[name], size)
     for side in ("Left", "Right"):
         base = syms.get(f"rtY_{side}")
         if base is not None:
-            for f, (off, size, _) in EXTY.items():
+            for f, (off, size, _signed_) in EXTY.items():
                 rd(f"Y{side}_{f}", base + off, size)
         base = syms.get(f"rtU_{side}")
         if base is not None:
-            for f, (off, size, _) in EXTU.items():
+            for f, (off, size, _signed_) in EXTU.items():
                 rd(f"U{side}_{f}", base + off, size)
     if "adc_buffer" in syms:
         lines.append(f'tryN ADC 0x{syms["adc_buffer"]:08x} 16 {len(ADC_FIELDS)}')
     for inp in ("input1", "input2"):
         if inp in syms:
-            for f, (off, size, _) in INPUT.items():
+            for f, (off, size, _signed_) in INPUT.items():
                 rd(f"{inp}_{f}", syms[inp] + off, size)
     lines.append(f"tryN LATCH_ODR 0x{GPIO[pins['latch'][0]] + ODR:08x} 32 1")
     lines.append(f"tryN BUTTON_IDR 0x{GPIO[pins['button'][0]] + IDR:08x} 32 1")
@@ -198,27 +199,28 @@ def fmt_hall(v, side):
 def format_line(v: dict) -> str:
     bat = v.get("batVoltageCalib")
     tmp = v.get("board_temp_deg_c")
-    s = [f"Бат {bat / 100:5.2f}В" if bat is not None else "Бат ?",
+    s = [_("Bat {v:5.2f}V").format(v=bat / 100) if bat is not None else _("Bat ?"),
          f"T {tmp / 10:4.1f}°C" if tmp is not None else "T ?",
-         f"самоподхв {v.get('latch', '?')}", f"кнопка {v.get('button', '?')}",
-         f"Холл L {fmt_hall(v, 'Left')} R {fmt_hall(v, 'Right')}",
-         f"об/мин L {v.get('YLeft_n_mot', '?')} R {v.get('YRight_n_mot', '?')}",
+         _("latch {v}").format(v=v.get("latch", "?")), _("button {v}").format(v=v.get("button", "?")),
+         _("Hall L {l} R {r}").format(l=fmt_hall(v, "Left"), r=fmt_hall(v, "Right")),
+         _("rpm L {l} R {r}").format(l=v.get("YLeft_n_mot", "?"), r=v.get("YRight_n_mot", "?")),
          f"err L {v.get('YLeft_errCode', '?')} R {v.get('YRight_errCode', '?')}",
-         f"ручки {v.get('input1_raw', '?')}/{v.get('input2_raw', '?')}",
-         f"АЦП-таймаут {v.get('timeoutFlgADC', '?')}", f"вкл {v.get('enable', '?')}"]
+         _("handles {a}/{b}").format(a=v.get("input1_raw", "?"), b=v.get("input2_raw", "?")),
+         _("ADC timeout {v}").format(v=v.get("timeoutFlgADC", "?")), _("enable {v}").format(v=v.get("enable", "?"))]
     return " | ".join(s)
 
 
-# ----------------------------------------------------------------------------- команды
+# ----------------------------------------------------------------------------- commands
 
 def monitor(chip: Chip, elf: Path | None, duration: float, interval: float) -> None:
     elf, meta = find_elf(chip, elf)
     syms = symbols(elf)
     variant = board_pins(chip, meta)
-    log.info(f"Прошивка: {elf.name} ({meta.get('title', 'без описания')}), плата {meta.get('board', '?')}")
+    log.info(_("Firmware: {file} ({title}), board {board}").format(
+        file=elf.name, title=_(meta["title"]) if meta.get("title") else _("no description"), board=meta.get("board", "?")))
     if not elf_matches_flash(elf):
-        log.warn("содержимое флеш-памяти не совпадает с этим ELF — значения могут быть неверными")
-    log.info("Ctrl+C — выход\n")
+        log.warn(_("the flash content does not match this ELF — values may be wrong"))
+    log.info(_("Ctrl+C to quit\n"))
     end = time.time() + duration
     try:
         while time.time() < end:
@@ -226,7 +228,7 @@ def monitor(chip: Chip, elf: Path | None, duration: float, interval: float) -> N
             log.info(time.strftime("%H:%M:%S ") + format_line(snap.v))
             time.sleep(max(0.0, interval))
     except ocd.BoardNotFound:
-        log.warn("плата перестала отвечать (выключилась?)")
+        log.warn(_("the board stopped answering (turned off?)"))
     except KeyboardInterrupt:
         pass
 
@@ -245,8 +247,8 @@ def run_tests(chip: Chip, elf: Path | None) -> list[Check]:
     res: list[Check] = []
 
     match = elf_matches_flash(elf)
-    res.append(Check("Прошивка во флеш = ELF", "PASS" if match else "FAIL",
-                     elf.name if match else "во флеш другая прошивка — перепрошейте или укажите верный --elf"))
+    res.append(Check(_("Firmware in flash = ELF"), "PASS" if match else "FAIL",
+                     elf.name if match else _("the flash holds other firmware — reflash or pass the right --elf")))
     variant = board_pins(chip, meta)
     a = snapshot(syms, variant)
     time.sleep(1.0)
@@ -255,71 +257,74 @@ def run_tests(chip: Chip, elf: Path | None) -> list[Check]:
     va, vb = a.v, b.v
 
     loops = (vb.get("main_loop_counter", 0) - va.get("main_loop_counter", 0)) / dt
-    res.append(Check("Основной цикл", "PASS" if 100 <= loops <= 400 else "FAIL",
-                     f"{loops:.0f} итераций/с (норма ~200)" + ("" if loops > 0 else " — цикл стоит (ядро остановлено/зависло?)")))
+    res.append(Check(_("Main loop"), "PASS" if 100 <= loops <= 400 else "FAIL",
+                     _("{n:.0f} iterations/s (normal ~200)").format(n=loops)
+                     + ("" if loops > 0 else _(" — the loop is stuck (core halted/hung?)"))))
     isr = (vb.get("buzzerTimer", 0) - va.get("buzzerTimer", 0)) / dt
-    res.append(Check("Прерывание управления (16 кГц)", "PASS" if 14000 <= isr <= 18000 else "FAIL",
-                     f"{isr:.0f} Гц" + ("" if isr > 1000 else " — ШИМ/АЦП/DMA не работают (тактирование?)")))
+    res.append(Check(_("Control interrupt (16 kHz)"), "PASS" if 14000 <= isr <= 18000 else "FAIL",
+                     _("{n:.0f} Hz").format(n=isr) + ("" if isr > 1000 else _(" — PWM/ADC/DMA not running (clocks?)"))))
 
     latch = vb.get("latch")
-    res.append(Check("Самоподхват питания", "PASS" if latch == 1 else "FAIL",
-                     "удерживается" if latch == 1 else "вывод самоподхвата в 0 — неверный BOARD_VARIANT для этой платы?"))
+    res.append(Check(_("Power latch"), "PASS" if latch == 1 else "FAIL",
+                     _("held") if latch == 1 else _("the latch pin is 0 — wrong board file for this board?")))
     btn = vb.get("button")
-    res.append(Check("Кнопка питания", "PASS" if btn == 0 else "WARN",
-                     "отпущена" if btn == 0 else "читается нажатой (не держите кнопку во время теста)"))
+    res.append(Check(_("Power button"), "PASS" if btn == 0 else "WARN",
+                     _("released") if btn == 0 else _("reads as pressed (do not hold the button during the test)")))
 
     bat = vb.get("batVoltageCalib")
     if bat is not None:
         volts = bat / 100
         lo, hi = cells * 3.3, cells * 4.25
         st = "PASS" if lo <= volts <= hi else ("WARN" if volts < lo else "FAIL")
-        res.append(Check("Напряжение батареи", st,
-                         f"{volts:.2f} В при {cells}S (норма {lo:.0f}–{hi:.0f} В). "
-                         f"Если отличается от реального — откалибруйте BAT_CALIB_ADC/BAT_CALIB_REAL_VOLTAGE "
-                         f"(сырое АЦП: {vb.get('batVoltage')})"))
+        res.append(Check(_("Battery voltage"), st,
+                         _("{v:.2f} V at {cells}S (normal {lo:.0f}–{hi:.0f} V). If it differs from the real one, "
+                           "calibrate: hoverflash.py calibrate-battery --volts V (raw ADC: {raw})").format(
+                             v=volts, cells=cells, lo=lo, hi=hi, raw=vb.get("batVoltage"))))
     tmp = vb.get("board_temp_deg_c")
     if tmp is not None:
         c = tmp / 10
-        res.append(Check("Температура платы", "PASS" if 0 <= c <= 60 else "WARN", f"{c:.1f} °C"))
+        res.append(Check(_("Board temperature"), "PASS" if 0 <= c <= 60 else "WARN", f"{c:.1f} °C"))
 
     adc = vb.get("adc", {})
     bad = [k for k in ("dcr", "dcl", "rlA", "rlB", "rrB", "rrC") if k in adc and not (100 < adc[k] < 3995)]
-    res.append(Check("Датчики тока (АЦП)", "PASS" if adc and not bad else "FAIL",
-                     ("в насыщении: " + ", ".join(f"{k}={adc[k]}" for k in bad)) if bad else
+    res.append(Check(_("Current sensors (ADC)"), "PASS" if adc and not bad else "FAIL",
+                     (_("saturated: ") + ", ".join(f"{k}={adc[k]}" for k in bad)) if bad else
                      ", ".join(f"{k}={adc.get(k)}" for k in ("dcl", "dcr", "rlA", "rlB", "rrB", "rrC"))))
 
-    for side, ru in (("Left", "левый"), ("Right", "правый")):
+    for side, motor in (("Left", _("Left motor")), ("Right", _("Right motor"))):
         code = vb.get(f"Y{side}_errCode")
         hall = fmt_hall(vb, side)
         if code is None:
             continue
         st = "PASS" if code == 0 else "WARN"
-        hint = "" if code == 0 else " (если моторы не подключены — это ожидаемо)"
-        res.append(Check(f"Мотор {ru}: ошибки", st, "; ".join(decode_errcode(code)) + hint))
+        hint = "" if code == 0 else _(" (expected if the motors are not connected)")
+        res.append(Check(_("{motor}: errors").format(motor=motor), st, "; ".join(decode_errcode(code)) + hint))
         hst = "WARN" if hall in ("000", "111") else "PASS"
-        res.append(Check(f"Мотор {ru}: датчики Холла", hst,
-                         f"{hall}" + (" — все линии одинаковы: датчики не подключены/нет питания 5 В" if hst == "WARN" else "")))
+        res.append(Check(_("{motor}: hall sensors").format(motor=motor), hst,
+                         hall + (_(" — all lines equal: sensors not connected/no 5 V supply") if hst == "WARN" else "")))
 
     if "timeoutFlgADC" in vb:
         t = vb["timeoutFlgADC"]
-        res.append(Check("Ручки (АЦП)", "PASS" if t == 0 else "WARN",
-                         f"вход1={vb.get('input1_raw')} вход2={vb.get('input2_raw')}" +
-                         ("" if t == 0 else " — таймаут: ручки не подключены, вне диапазона или нужна калибровка "
-                                             "(кнопка >5 с, прожать ручки, коротко нажать)")))
-        # Ручки должны быть отпущены во время теста. Если вход далеко от минимума — ручка нажата
-        # или вход висит в воздухе (ручка не подключена): тогда АЦП может показать любое значение
-        # в допустимом диапазоне, и прошивка примет его за газ/тормоз.
-        for inp, ru in (("input1", "вход 1 (тормоз)"), ("input2", "вход 2 (газ)")):
+        res.append(Check(_("Handles (ADC)"), "PASS" if t == 0 else "WARN",
+                         _("input1={a} input2={b}").format(a=vb.get("input1_raw"), b=vb.get("input2_raw")) +
+                         ("" if t == 0 else _(" — timeout: handles not connected, out of range or calibration needed "
+                                              "(button >5 s, press the handles fully, short press)"))))
+        # Handles must be released during the test. If an input is far from its minimum, the handle is
+        # pressed or the input is floating (handle not connected): the ADC may then read any value inside
+        # the valid range and the firmware takes it for throttle/brake.
+        for inp, what in (("input1", _("input 1 (brake)")), ("input2", _("input 2 (throttle)"))):
             raw, lo, hi, typ = (vb.get(f"{inp}_{k}") for k in ("raw", "min", "max", "typ"))
             if None in (raw, lo, hi) or typ == 0 or hi <= lo:
                 continue
             pct = (raw - lo) / (hi - lo) * 100
             if pct > 10 and t == 0:
-                res.append(Check(f"Покой ручки, {ru}", "WARN",
-                                 f"{raw} = {pct:.0f}% хода (диапазон {lo}..{hi}). Ручка нажата или вход висит "
-                                 f"в воздухе — НЕ подключайте моторы без ручек: прошивка может принять это за газ"))
+                res.append(Check(_("Handle at rest, {what}").format(what=what), "WARN",
+                                 _("{raw} = {pct:.0f}% of travel (range {lo}..{hi}). The handle is pressed or the "
+                                   "input is floating — do NOT connect motors without handles: the firmware may "
+                                   "take it for throttle").format(raw=raw, pct=pct, lo=lo, hi=hi)))
             else:
-                res.append(Check(f"Покой ручки, {ru}", "PASS", f"{raw} ({max(pct, 0):.0f}% хода)"))
+                res.append(Check(_("Handle at rest, {what}").format(what=what), "PASS",
+                                 _("{raw} ({pct:.0f}% of travel)").format(raw=raw, pct=max(pct, 0))))
     return res
 
 
@@ -329,11 +334,12 @@ def print_tests(results: list[Check]) -> int:
         log.info(f" {marks[c.status]} {c.status:4} {c.name}: {c.detail}")
     fails = sum(c.status == "FAIL" for c in results)
     warns = sum(c.status == "WARN" for c in results)
-    log.info(f"\nИтого: {len(results) - fails - warns} OK, {warns} предупреждений, {fails} ошибок")
+    log.info(_("\nTotal: {ok} OK, {warns} warnings, {fails} errors").format(
+        ok=len(results) - fails - warns, warns=warns, fails=fails))
     return 1 if fails else 0
 
 
-# ----------------------------------------------------------------------------- окружение
+# ----------------------------------------------------------------------------- environment
 
 def doctor() -> int:
     ok = True
@@ -347,13 +353,13 @@ def doctor() -> int:
     for tool, pkg in (("openocd", "openocd"), ("arm-none-eabi-gcc", "gcc-arm-none-eabi"),
                       ("arm-none-eabi-nm", "binutils-arm-none-eabi"), ("make", "make"), ("git", "git")):
         p = shutil.which(tool)
-        item(bool(p), tool, p or f"не найден (sudo apt install {pkg})", critical=tool in ("openocd",))
+        item(bool(p), tool, p or _("not found (sudo apt install {pkg})").format(pkg=pkg), critical=tool in ("openocd",))
     try:
         lsusb = subprocess.run(["lsusb"], capture_output=True, text=True).stdout
     except FileNotFoundError:
         lsusb = ""
     st = [l for l in lsusb.splitlines() if "0483:" in l]
-    item(bool(st), "ST-Link на USB", st[0].split("ID ")[-1] if st else "не найден")
+    item(bool(st), _("ST-Link on USB"), st[0].split("ID ")[-1] if st else _("not found"))
     if st:
         try:
             r = ocd.run("echo @@OK=1\n")
@@ -361,15 +367,15 @@ def doctor() -> int:
         except ocd.BoardNotFound as e:
             m = re.search(r"STLINK (V\d+J\d+\w*)", e.log_text)
             ver = m.group(1) if m else None
-            log.info("   (плата не отвечает — это нормально, если она выключена)")
+            log.info(_("   (the board does not answer — fine if it is off)"))
         except ocd.OpenOCDError as e:
             ver = None
             ocd.report(e)
         if ver:
             j = int(re.search(r"J(\d+)", ver).group(1))
-            item(j >= 30, "Прошивка ST-Link", ver + ("" if j >= 30 else
-                 " — старая: у клонов с такой версией не работал доступ к памяти; обновите (STSW-LINK007)"),
+            item(j >= 30, _("ST-Link firmware"), ver + ("" if j >= 30 else
+                 _(" — old: clones with this version could not access memory; update it (STSW-LINK007)")),
                  critical=False)
     from .build import DEFAULT_FOC_DIR
-    item((DEFAULT_FOC_DIR / "Makefile").exists(), "Исходники FOC", str(DEFAULT_FOC_DIR), critical=False)
+    item((DEFAULT_FOC_DIR / "Makefile").exists(), _("FOC sources"), str(DEFAULT_FOC_DIR), critical=False)
     return 0 if ok else 1

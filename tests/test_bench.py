@@ -1,4 +1,4 @@
-"""Диагноз стендового импульса на синтетических замерах (без адаптера)."""
+"""Bench pulse diagnosis on synthetic samples (no adapter)."""
 import unittest
 
 from hf.bench import Sample, _diagnose
@@ -22,7 +22,7 @@ class DiagnoseTest(unittest.TestCase):
         self.assertEqual(self.v(pulse(0, -1.2, 0.2, pwm=-70), "stall"), "held")
 
     def test_wrong_halls(self):
-        # как на реальном неверном порядке: iq против команды, большой id
+        # like a real wrong order: iq against the command, large id
         self.assertEqual(self.v(pulse(0, -1.07, 0.76), "stall"), "wrong_halls")
 
     def test_jerky(self):
@@ -32,7 +32,7 @@ class DiagnoseTest(unittest.TestCase):
         self.assertEqual(self.v(pulse(0, 0.01, 0.02)), "no_current")
 
     def test_overspeed_spike_is_jerky(self):
-        # как VUW на AT32: всплеск до предела при среднем -22 ±31
+        # like VUW on AT32: spike to the limit with a mean of -22 ±31
         self.assertEqual(self.v(pulse(lambda i: -76 if i == 10 else (-50 if i in (11, 12) else 0), 0.3, 0.2),
                                 "overspeed"), "jerky")
 

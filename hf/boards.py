@@ -1,7 +1,8 @@
-"""Описания плат (boards/<имя>.toml) и генерация board_custom.h для FOC (BOARD_CUSTOM).
+"""Board descriptions (boards/<name>.toml) and board_custom.h generation for FOC (BOARD_CUSTOM).
 
-Файл платы — единственный источник разводки: сборка, test/monitor (самоподхват, кнопка),
-identify (сигнатура выводов), spin --save и calibrate-battery пишут/читают его.
+The board file is the single source of the pinout: build, test/monitor (latch, button),
+identify (pin signature), spin --save and calibrate-battery read/write it.
+The files are written in English regardless of the interface language (comments are static).
 """
 
 import re
@@ -10,13 +11,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import ROOT
+from .i18n import N_, _
 
 BOARDS_DIR = ROOT / "boards"
 PIN_RE = re.compile(r"^P([A-E])(\d{1,2})$")
-# канал АЦП по выводу (STM32F103/GD32F103/AT32F403, корпус 64 вывода)
+# ADC channel by pin (STM32F103/GD32F103/AT32F403, 64-pin package)
 ADC_CHANNEL = {**{f"PA{i}": i for i in range(8)}, "PB0": 8, "PB1": 9, **{f"PC{i}": 10 + i for i in range(6)}}
 
-# ШИМ и датчики тока фаз одинаковы у всех известных одноплатных плат (TIM8 — левый мост, TIM1 — правый)
+# PWM and phase current sensing are the same on all known single-board mainboards (TIM8 left bridge, TIM1 right)
 STD_TIMERS = """\
 #define LEFT_TIM TIM8
 #define LEFT_TIM_U CCR1
@@ -66,21 +68,21 @@ STD_TIMERS = """\
 #define ADC_CH_RRC              ADC_CHANNEL_15
 """
 
-PIN_FIELDS = {          # ключ в [pins] -> (назначение, нужен канал АЦП)
-    "latch": ("самоподхват питания (выход, 1 = держать)", False),
-    "button": ("кнопка питания (вход, 1 = нажата)", False),
-    "buzzer": ("пищалка (выход)", False),
-    "led": ("светодиод (выход; если нет — любой свободный вывод)", False),
-    "charger": ("вход зарядки (с подтяжкой)", False),
-    "vbat": ("напряжение батареи (АЦП)", True),
-    "dc_left": ("ток звена левого моста (АЦП)", True),
-    "dc_right": ("ток звена правого моста (АЦП)", True),
+PIN_FIELDS = {          # key in [pins] -> (purpose, needs an ADC channel)
+    "latch": (N_("power latch (output, 1 = hold)"), False),
+    "button": (N_("power button (input, 1 = pressed)"), False),
+    "buzzer": (N_("buzzer (output)"), False),
+    "led": (N_("LED (output; if none, any free pin)"), False),
+    "charger": (N_("charger input (pulled up)"), False),
+    "vbat": (N_("battery voltage (ADC)"), True),
+    "dc_left": (N_("left bridge DC link current (ADC)"), True),
+    "dc_right": (N_("right bridge DC link current (ADC)"), True),
 }
 FEATURES = {
-    "nojtag": ("BOARD_NOJTAG", "выводы JTAG (PA15, PB3, PB4) как обычные GPIO, SWD остаётся"),
-    "buzzer_active": ("BOARD_BUZZER_ACTIVE", "активная пищалка (свой генератор): подавать уровень, а не меандр"),
+    "nojtag": ("BOARD_NOJTAG", N_("JTAG pins (PA15, PB3, PB4) as plain GPIO, SWD kept")),
+    "buzzer_active": ("BOARD_BUZZER_ACTIVE", N_("active buzzer (own oscillator): drive a level, not a square wave")),
     "cur_calib_zero_vector": ("BOARD_CUR_CALIB_ZERO_VECTOR",
-                              "калибровать ток покоя при включённом мосте (AT32: иначе фантомный ток)"),
+                              N_("calibrate current offsets with the bridge on (AT32: phantom current otherwise)")),
 }
 
 
@@ -93,43 +95,43 @@ class Board:
     name: str
     title: str
     pins: dict[str, str]
-    hall_left: list[str]                 # U, V, W для левого моста (TIM8)
-    hall_right: list[str]                # U, V, W для правого моста (TIM1)
+    hall_left: list[str]                 # U, V, W for the left bridge (TIM8)
+    hall_right: list[str]                # U, V, W for the right bridge (TIM1)
     features: dict[str, bool] = field(default_factory=dict)
-    bat_voltage: float = 39.70           # калибровка: напряжение, В
-    bat_adc: int = 1492                  # ... и показание АЦП при нём
+    bat_voltage: float = 39.70           # calibration: voltage, V
+    bat_adc: int = 1492                  # ... and the ADC reading at it
     invert_left: bool = False
     invert_right: bool = False
-    mcu: str = ""                        # stm32f1 / gd32f1 / at32f403 — для подсказок
-    variant: int | None = None           # соответствующий BOARD_VARIANT FOC (для сверки)
+    mcu: str = ""                        # stm32f1 / gd32f1 / at32f403 — for hints
+    variant: int | None = None           # matching FOC BOARD_VARIANT (for comparison)
     notes: str = ""
     path: Path | None = None
 
-    # --- проверка
+    # --- validation
     def validate(self) -> None:
         def pin(p, what):
             if not PIN_RE.match(p or ""):
-                raise BoardError(f"{self.name}: {what}: '{p}' — не вывод вида PA5/PC13")
+                raise BoardError(_("{board}: {what}: '{pin}' is not a pin like PA5/PC13").format(board=self.name, what=what, pin=p))
         for k in PIN_FIELDS:
             if k not in self.pins:
-                raise BoardError(f"{self.name}: не задан вывод pins.{k} ({PIN_FIELDS[k][0]})")
+                raise BoardError(_("{board}: pin pins.{key} is not set ({what})").format(board=self.name, key=k, what=_(PIN_FIELDS[k][0])))
             pin(self.pins[k], f"pins.{k}")
             if PIN_FIELDS[k][1] and self.pins[k] not in ADC_CHANNEL:
-                raise BoardError(f"{self.name}: pins.{k} = {self.pins[k]} — у этого вывода нет канала АЦП")
+                raise BoardError(_("{board}: pins.{key} = {pin} — this pin has no ADC channel").format(board=self.name, key=k, pin=self.pins[k]))
         for side, h in (("hall_left", self.hall_left), ("hall_right", self.hall_right)):
             if len(h) != 3:
-                raise BoardError(f"{self.name}: {side} — нужно три вывода U, V, W")
+                raise BoardError(_("{board}: {side} needs three pins U, V, W").format(board=self.name, side=side))
             for p in h:
                 pin(p, side)
         used = {}
         for k, p in [*self.pins.items(), *(("hall_left", p) for p in self.hall_left),
                      *(("hall_right", p) for p in self.hall_right)]:
             if p in used and k not in ("led",):
-                raise BoardError(f"{self.name}: вывод {p} занят дважды: {used[p]} и {k}")
+                raise BoardError(_("{board}: pin {pin} is used twice: {a} and {b}").format(board=self.name, pin=p, a=used[p], b=k))
             used[p] = k
         for f in self.features:
             if f not in FEATURES:
-                raise BoardError(f"{self.name}: неизвестная особенность features.{f}; есть: {', '.join(FEATURES)}")
+                raise BoardError(_("{board}: unknown feature features.{name}; known: {known}").format(board=self.name, name=f, known=", ".join(FEATURES)))
 
     def latch(self) -> tuple[str, int]:
         m = PIN_RE.match(self.pins["latch"])
@@ -140,18 +142,18 @@ class Board:
         return m.group(1), int(m.group(2))
 
 
-# ----------------------------------------------------------------------------- файлы
+# ----------------------------------------------------------------------------- files
 
 def path_of(name: str) -> Path:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
-        raise BoardError(f"недопустимое имя платы: {name!r}")
+        raise BoardError(_("invalid board name: {name!r}").format(name=name))
     return BOARDS_DIR / f"{name}.toml"
 
 
 def load(name: str) -> Board:
     p = path_of(name)
     if not p.exists():
-        raise BoardError(f"нет описания платы {name} ({p}); есть: {', '.join(names()) or '—'}")
+        raise BoardError(_("no board description {name} ({path}); known: {known}").format(name=name, path=p, known=", ".join(names()) or "—"))
     d = tomllib.loads(p.read_text())
     pins = dict(d.get("pins", {}))
     hl, hr = pins.pop("hall_left", []), pins.pop("hall_right", [])
@@ -179,24 +181,24 @@ def _q(s: str) -> str:
 
 
 def dumps(b: Board) -> str:
-    out = [f"# Описание платы для hoverflash (сборка FOC с BOARD_CUSTOM). Правка: hoverflash.py board set {b.name} ...",
+    out = [f"# Board description for hoverflash (FOC build with BOARD_CUSTOM). Edit: hoverflash.py board set {b.name} ...",
            f"title = {_q(b.title)}", f"mcu = {_q(b.mcu)}"]
     if b.variant is not None:
-        out.append(f"variant = {b.variant}   # соответствующий BOARD_VARIANT FOC (сверка сборки)")
+        out.append(f"variant = {b.variant}   # matching FOC BOARD_VARIANT (build comparison)")
     if b.notes:
         out.append(f"notes = {_q(b.notes)}")
     out.append("\n[pins]")
     for k, (what, _adc) in PIN_FIELDS.items():
         out.append(f"{k:<10} = {_q(b.pins[k]):<8}  # {what}")
-    out.append(f"hall_left  = [{', '.join(_q(p) for p in b.hall_left)}]   # U, V, W — левый мост (TIM8)")
-    out.append(f"hall_right = [{', '.join(_q(p) for p in b.hall_right)}]   # U, V, W — правый мост (TIM1)")
+    out.append(f"hall_left  = [{', '.join(_q(p) for p in b.hall_left)}]   # U, V, W — left bridge (TIM8)")
+    out.append(f"hall_right = [{', '.join(_q(p) for p in b.hall_right)}]   # U, V, W — right bridge (TIM1)")
     out.append("\n[features]")
     for k, (_m, what) in FEATURES.items():
         out.append(f"{k:<22} = {'true' if b.features.get(k) else 'false'}   # {what}")
-    out.append("\n[battery]   # калибровка: hoverflash.py calibrate-battery --volts V")
+    out.append("\n[battery]   # calibration: hoverflash.py calibrate-battery --volts V")
     out.append(f"calib_voltage = {b.bat_voltage:.2f}")
     out.append(f"calib_adc     = {b.bat_adc}")
-    out.append("\n[drive]     # направление: при газе вперёд левое колесо снаружи против часовой, правое по часовой")
+    out.append("\n[drive]     # direction: forward throttle turns the left wheel counter-clockwise seen from outside, the right one clockwise")
     out.append(f"invert_left  = {'true' if b.invert_left else 'false'}")
     out.append(f"invert_right = {'true' if b.invert_right else 'false'}")
     return "\n".join(out) + "\n"
@@ -211,7 +213,7 @@ def save(b: Board) -> Path:
     return p
 
 
-# ----------------------------------------------------------------------------- правка
+# ----------------------------------------------------------------------------- editing
 
 def set_value(b: Board, key: str, value: str) -> None:
     """key: latch / pins.latch / hall_left / features.nojtag / battery.calib_adc / invert_left / title ..."""
@@ -222,7 +224,7 @@ def set_value(b: Board, key: str, value: str) -> None:
             return True
         if v.lower() in ("0", "false", "no", "нет", "off"):
             return False
-        raise BoardError(f"{key}: ожидается true/false, получено {v!r}")
+        raise BoardError(_("{key}: true/false expected, got {value!r}").format(key=key, value=v))
 
     if k in PIN_FIELDS:
         b.pins[k] = value.upper()
@@ -240,11 +242,13 @@ def set_value(b: Board, key: str, value: str) -> None:
     elif k in ("title", "mcu", "notes"):
         setattr(b, k, value)
     else:
-        raise BoardError(f"неизвестный параметр {key}; есть: {', '.join([*PIN_FIELDS, 'hall_left', 'hall_right', *FEATURES, 'calib_voltage', 'calib_adc', 'invert_left', 'invert_right', 'title', 'mcu', 'notes'])}")
+        raise BoardError(_("unknown parameter {key}; known: {known}").format(key=key, known=", ".join(
+            [*PIN_FIELDS, "hall_left", "hall_right", *FEATURES, "calib_voltage", "calib_adc", "invert_left",
+             "invert_right", "title", "mcu", "notes"])))
     b.validate()
 
 
-# ----------------------------------------------------------------------------- генерация
+# ----------------------------------------------------------------------------- generation
 
 def _pin(prefix: str, p: str) -> str:
     m = PIN_RE.match(p)
@@ -282,7 +286,7 @@ def header(b: Board) -> str:
 
 
 def build_defines(b: Board) -> dict[str, str]:
-    """Правки config.h, которые задаёт плата (направление колёс)."""
+    """config.h edits defined by the board (wheel direction)."""
     sets = {}
     if b.invert_left:
         sets["INVERT_L_DIRECTION"] = ""
@@ -292,26 +296,26 @@ def build_defines(b: Board) -> dict[str, str]:
 
 
 def apply_hall_search(b: Board, side: int, perm: tuple[int, int, int], swap: bool) -> list[str]:
-    """Записать найденный перебором порядок Холлов. side 0 — левый мост, 1 — правый.
+    """Store the hall order found by the search. side 0 — left bridge, 1 — right.
 
-    Повторяет логику прошивки (BENCH_CMD): при swap мост берёт тройку другого разъёма;
-    порядок perm[i] — индекс в этой тройке для U, V, W. Возвращает описание изменений.
+    Mirrors the firmware logic (BENCH_CMD): with swap the bridge takes the other connector's triple;
+    perm[i] is the index in that triple for U, V, W. Returns a description of the changes.
     """
     own, other = (b.hall_left, b.hall_right) if side == 0 else (b.hall_right, b.hall_left)
     src = other if swap else own
     new = [src[perm[0]], src[perm[1]], src[perm[2]]]
     changes = []
     if swap:
-        # разъёмы перепутаны: другой мост получает бывшую тройку этого (порядок проверить отдельно)
+        # connectors swapped: the other bridge gets this one's former triple (check its order separately)
         if side == 0:
             b.hall_left, b.hall_right = new, list(own)
         else:
             b.hall_right, b.hall_left = new, list(own)
-        changes.append("разъёмы Холлов поменяны местами между мостами — второй мотор проверьте отдельно (spin --search)")
+        changes.append(_("hall connectors swapped between the bridges — check the other motor separately (spin --search)"))
     elif side == 0:
         b.hall_left = new
     else:
         b.hall_right = new
-    changes.append(f"{'левый' if side == 0 else 'правый'} мост: U, V, W = {', '.join(new)}")
+    changes.append(_("{bridge}: U, V, W = {pins}").format(bridge=_("left bridge") if side == 0 else _("right bridge"), pins=", ".join(new)))
     b.validate()
     return changes

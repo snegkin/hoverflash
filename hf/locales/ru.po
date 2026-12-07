@@ -1,0 +1,1504 @@
+# Russian translation of hoverflash.
+# Maintained with: python3 -m hf.i18n [--update]
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+
+#: hoverflash.py:12
+msgid ""
+"hoverflash — flashing and diagnostics of hoverboard mainboards (STM32F103 / GD32F103 / AT32F403)\n"
+"via ST-Link + OpenOCD.\n"
+"\n"
+"Commands:\n"
+"  probe            detect the MCU, read protection, flash size, UID\n"
+"  identify         detect the board pinout from the pin setup of the running firmware —\n"
+"                   read-only, works with protected stock firmware too\n"
+"  backup           save the flash (read twice and compared)\n"
+"  unlock           remove read protection (ERASES THE FIRMWARE, STM32/GD32 only)\n"
+"  flash FILE.bin   write firmware (backup before, verify after)\n"
+"  verify FILE.bin  compare the flash with a file\n"
+"  profiles         list build profiles (handle setups) and boards\n"
+"  build PROFILE    build FOC firmware: --board NAME, --cells, --imax, --nmax, --mode,\n"
+"                   --set NAME=VALUE, --unset NAME  (output in firmware/)\n"
+"  doctor           check the environment: openocd, compiler, ST-Link and its firmware version\n"
+"  test             self-test of running FOC firmware (loop, interrupts, power, battery,\n"
+"                   current and hall sensors, handles) with error analysis\n"
+"  monitor          live FOC firmware state (--time, --interval)\n"
+"  spin             BENCH (bench profile firmware): throttle pulse <=1 s at low speed,\n"
+"                   --throttle N (<=100), --perm L R (hall order 0-5), --swap; --search tries all\n"
+"  board list|show|new|set|header [NAME] [key=value ...]\n"
+"                   board descriptions boards/<name>.toml: pins, halls, quirks, battery, direction;\n"
+"                   new NAME --from at32 — a new board based on a known one\n"
+"  calibrate-battery --volts V   store the battery calibration (ADC of running FOC at voltage V)\n"
+"  config [KEY VALUE]            show or change settings (lang, foc_dir, wait)\n"
+"  explain [LOG]    analyse a log from logs/ (default: the latest one with an error)\n"
+"\n"
+"Every run writes a log to logs/ (including the full openocd output).\n"
+"On errors the likely causes and what to do are printed.\n"
+"Settings: {config}\n"
+msgstr ""
+"hoverflash — прошивка и диагностика плат гироскутеров (STM32F103 / GD32F103 / AT32F403)\n"
+"через ST-Link + OpenOCD.\n"
+"\n"
+"Команды:\n"
+"  probe            определить МК, защиту, размер флеш-памяти, UID\n"
+"  identify         определить разводку платы по настройке выводов работающей\n"
+"                   прошивки — только чтение, работает и с заводской защищённой прошивкой\n"
+"  backup           сохранить флеш-память (два чтения со сверкой)\n"
+"  unlock           снять защиту от чтения (СТИРАЕТ ПРОШИВКУ, только STM32/GD32)\n"
+"  flash FILE.bin   записать прошивку (перед этим резервная копия, после — сверка)\n"
+"  verify FILE.bin  сравнить флеш-память с файлом\n"
+"  profiles         список профилей сборки (варианты ручек) и плат\n"
+"  build PROFILE    собрать прошивку FOC: --board ИМЯ, --cells, --imax, --nmax, --mode,\n"
+"                   --set ИМЯ=ЗНАЧ, --unset ИМЯ  (результат в firmware/)\n"
+"  doctor           проверить окружение: openocd, компилятор, ST-Link и версию его прошивки\n"
+"  test             автотест работающей прошивки FOC (цикл, прерывания, питание, батарея,\n"
+"                   датчики тока и Холла, ручки) с разбором ошибок\n"
+"  monitor          показывать состояние прошивки FOC на лету (--time, --interval)\n"
+"  spin             СТЕНД (прошивка профиля bench): импульс газа <=1 с на малых оборотах,\n"
+"                   --throttle N (<=100), --perm L R (порядок Холлов 0-5), --swap; --search — перебор\n"
+"  board list|show|new|set|header [ИМЯ] [ключ=значение ...]\n"
+"                   описания плат boards/<имя>.toml: выводы, Холлы, особенности, батарея, направление;\n"
+"                   new ИМЯ --from at32 — новая плата на основе известной\n"
+"  calibrate-battery --volts V   записать калибровку батареи (АЦП у работающей FOC при напряжении V)\n"
+"  config [КЛЮЧ ЗНАЧЕНИЕ]        показать или изменить настройки (lang, foc_dir, wait)\n"
+"  explain [LOG]    разобрать журнал из logs/ (по умолчанию — последний с ошибкой)\n"
+"\n"
+"Каждый запуск пишет журнал в logs/ (включая полный вывод openocd).\n"
+"При ошибках выводятся вероятные причины и что делать.\n"
+"Настройки: {config}\n"
+
+#: hoverflash.py:70
+msgid "No known problems found in the log."
+msgstr "Известных проблем в журнале не найдено."
+
+#: hoverflash.py:81
+msgid "interface language (default: from settings, else en)"
+msgstr "язык интерфейса (по умолчанию — из настроек, иначе en)"
+
+#: hoverflash.py:83
+msgid "seconds to wait for the board to power on (default 60)"
+msgstr "сколько секунд ждать включения платы (по умолчанию 60)"
+
+#: hoverflash.py:84
+msgid "backup folder"
+msgstr "папка резервных копий"
+
+#: hoverflash.py:85
+msgid "show openocd output"
+msgstr "показывать вывод openocd"
+
+#: hoverflash.py:87
+msgid "detect the MCU and read protection"
+msgstr "определить МК и состояние защиты"
+
+#: hoverflash.py:88
+msgid "detect the board pinout from the running firmware"
+msgstr "определить разводку платы по работающей прошивке"
+
+#: hoverflash.py:89
+msgid "save the flash"
+msgstr "сохранить флеш-память"
+
+#: hoverflash.py:91
+msgid "remove read protection (erases the flash)"
+msgstr "снять защиту (стирает флеш)"
+
+#: hoverflash.py:92 hoverflash.py:97
+msgid "do not ask for confirmation"
+msgstr "не спрашивать подтверждение"
+
+#: hoverflash.py:93
+msgid "FILE"
+msgstr "ФАЙЛ"
+
+#: hoverflash.py:94
+msgid "after unlocking wait for a power cycle and write this firmware right away"
+msgstr "после снятия защиты дождаться перезапуска питания и сразу записать прошивку"
+
+#: hoverflash.py:95
+msgid "write firmware"
+msgstr "записать прошивку"
+
+#: hoverflash.py:98
+msgid "no backup before writing"
+msgstr "не делать резервную копию перед записью"
+
+#: hoverflash.py:99
+msgid "compare the flash with a file"
+msgstr "сравнить флеш с файлом"
+
+#: hoverflash.py:101
+msgid "list build profiles and boards"
+msgstr "список профилей сборки и плат"
+
+#: hoverflash.py:102
+msgid "build FOC firmware for a profile"
+msgstr "собрать прошивку FOC по профилю"
+
+#: hoverflash.py:104
+msgid "board: name of boards/<name>.toml"
+msgstr "плата: имя файла boards/<имя>.toml"
+
+#: hoverflash.py:106
+msgid "build with BOARD_VARIANT instead of the board file (for comparison)"
+msgstr "собрать по BOARD_VARIANT вместо файла платы (для сверки)"
+
+#: hoverflash.py:109
+msgid "FOC sources (default: the foc/ submodule)"
+msgstr "исходники FOC (по умолчанию — подмодуль foc/)"
+
+#: hoverflash.py:110
+msgid "battery cells (10 = 36 V, 12 = 43 V)"
+msgstr "число банок батареи (10 = 36 В, 12 = 43 В)"
+
+#: hoverflash.py:111
+msgid "max motor current, A"
+msgstr "макс. ток мотора, А"
+
+#: hoverflash.py:112
+msgid "max speed, rpm"
+msgstr "макс. обороты, об/мин"
+
+#: hoverflash.py:113
+msgid "control mode: voltage/torque/speed"
+msgstr "режим: напряжение/момент/скорость"
+
+#: hoverflash.py:114
+msgid "NAME=VALUE"
+msgstr "ИМЯ=ЗНАЧ"
+
+#: hoverflash.py:114
+msgid "any #define"
+msgstr "произвольный #define"
+
+#: hoverflash.py:115
+msgid "NAME"
+msgstr "ИМЯ"
+
+#: hoverflash.py:115
+msgid "disable a #define"
+msgstr "выключить #define"
+
+#: hoverflash.py:116
+msgid "file name suffix"
+msgstr "суффикс имени файла"
+
+#: hoverflash.py:117
+msgid "bench: short throttle pulse (bench profile firmware)"
+msgstr "стенд: короткий импульс газа (прошивка профиля bench)"
+
+#: hoverflash.py:118
+msgid "throttle out of 1000, at most 100 (default 50)"
+msgstr "газ из 1000, не больше 100 (по умолчанию 50)"
+
+#: hoverflash.py:119
+msgid "pulse length, at most 1 s"
+msgstr "длительность импульса, не больше 1 с"
+
+#: hoverflash.py:121
+msgid "hall order of left/right motor: 0..5 = UVW UWV VUW VWU WUV WVU"
+msgstr "порядок Холлов левого/правого: 0..5 = UVW UWV VUW VWU WUV WVU"
+
+#: hoverflash.py:123
+msgid "swap hall connectors between motors (with --search: try only this case)"
+msgstr "переставить разъёмы Холлов между моторами (с --search: перебирать только этот случай)"
+
+#: hoverflash.py:124
+msgid "try all orders and assignments (12 pulses)"
+msgstr "перебрать все порядки и привязки (12 импульсов)"
+
+#: hoverflash.py:125
+msgid "which motor to spin: L or R"
+msgstr "какой мотор крутить: L или R"
+
+#: hoverflash.py:127
+msgid "with --search: store the found hall order in the board file"
+msgstr "с --search: записать найденный порядок Холлов в файл платы"
+
+#: hoverflash.py:128
+msgid "autostop above this speed (default 60)"
+msgstr "автостоп выше этих оборотов (по умолчанию 60)"
+
+#: hoverflash.py:129
+msgid "board descriptions (boards/*.toml)"
+msgstr "описания плат (boards/*.toml)"
+
+#: hoverflash.py:132
+msgid "key=value"
+msgstr "ключ=значение"
+
+#: hoverflash.py:133
+msgid "for new: the board to start from (default stm32)"
+msgstr "для new: исходная плата (по умолчанию stm32)"
+
+#: hoverflash.py:134
+msgid "battery voltage calibration into the board file"
+msgstr "калибровка напряжения батареи в файл платы"
+
+#: hoverflash.py:135
+msgid "actual voltage now (PSU/multimeter), V"
+msgstr "реальное напряжение сейчас (по ЛБП/мультиметру), В"
+
+#: hoverflash.py:136
+msgid "show or change settings"
+msgstr "показать или изменить настройки"
+
+#: hoverflash.py:139
+msgid "check the environment and ST-Link"
+msgstr "проверить окружение и ST-Link"
+
+#: hoverflash.py:140
+msgid "analyse a log"
+msgstr "разобрать журнал"
+
+#: hoverflash.py:142
+msgid "self-test of running FOC firmware"
+msgstr "автотест работающей прошивки FOC"
+
+#: hoverflash.py:144
+msgid "firmware ELF (default: the last one flashed into this board)"
+msgstr "ELF прошивки (по умолчанию — последняя прошитая в эту плату)"
+
+#: hoverflash.py:145
+msgid "live FOC firmware state"
+msgstr "состояние прошивки FOC на лету"
+
+#: hoverflash.py:147
+msgid "duration, s"
+msgstr "длительность, с"
+
+#: hoverflash.py:148
+msgid "pause between reads, s"
+msgstr "пауза между опросами, с"
+
+#: hoverflash.py:60
+msgid "No logs with errors in logs/."
+msgstr "В logs/ нет журналов с ошибками."
+
+#: hoverflash.py:64
+msgid "Log: {path}"
+msgstr "Журнал: {path}"
+
+#: hoverflash.py:255
+msgid "interrupted by the user"
+msgstr "прервано пользователем"
+
+#: hoverflash.py:49
+msgid "file not found: {path}"
+msgstr "файл не найден: {path}"
+
+#: hoverflash.py:173
+msgid "Settings file: {path}"
+msgstr "Файл настроек: {path}"
+
+#: hoverflash.py:171
+msgid "Saved: {path}"
+msgstr "Сохранено: {path}"
+
+#: hoverflash.py:185
+msgid "--set expects NAME=VALUE, got {value!r}"
+msgstr "--set ожидает ИМЯ=ЗНАЧ, получено {value!r}"
+
+#: hoverflash.py:219
+msgid "read protection is still on after the power cycle"
+msgstr "защита всё ещё включена после перезапуска питания"
+
+#: hoverflash.py:232
+msgid "Recorded in the flashed boards list (test/monitor will find the ELF)."
+msgstr "Записано в журнал прошитых плат (test/monitor найдут ELF)."
+
+#: bench.py:40
+msgid "autostop: wheel stands still at high current"
+msgstr "автостоп: колесо стоит при большом токе"
+
+#: bench.py:41
+msgid "autostop: speed limit exceeded"
+msgstr "автостоп: превышен предел оборотов"
+
+#: bench.py:42
+msgid "autostop: motor error in the firmware"
+msgstr "автостоп: ошибка мотора в прошивке"
+
+#: bench.py:37 diag.py:294
+msgid "Left motor"
+msgstr "Мотор левый"
+
+#: bench.py:37 diag.py:294
+msgid "Right motor"
+msgstr "Мотор правый"
+
+#: bench.py:250
+msgid "   t    thr   pwm     rpm    iq,A   id,A   link,A Hall err"
+msgstr "   t    газ   pwm  об/мин    iq,А   id,А  звено,А Холл err"
+
+#: bench.py:152
+msgid "the motor was not enabled (motor error or non-zero command before the pulse)"
+msgstr "мотор не включился (ошибка мотора или ненулевая команда до импульса)"
+
+#: bench.py:159
+msgid "no throttle was applied"
+msgstr "газ не подавался"
+
+#: bench.py:210
+msgid "no data"
+msgstr "нет данных"
+
+#: bench.py:227
+msgid "The flash does not match the recorded bench firmware — reflash it."
+msgstr "Флеш не совпадает с записанной стендовой прошивкой — перепрошейте."
+
+#: bench.py:238
+msgid "{rpm:6.0f} rpm ±{jitter:<3.0f} {amp:4.2f} A — {text}"
+msgstr "{rpm:6.0f} об/мин ±{jitter:<3.0f} {amp:4.2f} А — {text}"
+
+#: bench.py:285
+msgid ""
+"\n"
+"No variant gave smooth rotation."
+msgstr ""
+"\n"
+"Ни один вариант не дал ровного вращения."
+
+#: bench.py:173
+msgid "invalid hall state {states} — a hall line is on the wrong pin, broken or the sensors are not powered; the speed is unreliable"
+msgstr "недопустимое состояние Холлов {states} — линия Холла не на том выводе, оборвана или нет питания датчиков; обороты недостоверны"
+
+#: bench.py:177
+msgid "motor error: "
+msgstr "ошибка мотора: "
+
+#: bench.py:246
+msgid "{motor}: throttle {thr} (of 1000), {t:.1f} s, limit {rpm} rpm; hall order {perm}, {conn}"
+msgstr "{motor}: газ {thr} (из 1000), {t:.1f} с, предел {rpm} об/мин; порядок Холлов {perm}, {conn}"
+
+#: bench.py:254
+msgid "Result: {text}"
+msgstr "Итог: {text}"
+
+#: bench.py:271
+msgid ""
+"{motor}: trying {k} connector assignment(s) × 6 hall orders = {n} pulses\n"
+"up to {t:.1f} s, throttle {thr}; wrong variants are cut short by the autostop.\n"
+"Ctrl+C stops (the throttle is zeroed by itself in 0.3 s).\n"
+msgstr ""
+"{motor}: перебор {k} привязк(и) разъёмов × 6 порядков Холлов = {n} импульсов\n"
+"до {t:.1f} с, газ {thr}; неверные варианты обрываются автостопом.\n"
+"Ctrl+C — стоп (газ обнулится сам через 0.3 с).\n"
+
+#: bench.py:287
+msgid "  Some variants are \"held\": the wheel may be held or touching something — free it."
+msgstr "  Есть варианты «удерживается»: возможно, колесо держат или оно упирается — освободите его."
+
+#: bench.py:289
+msgid ""
+"  No current in any variant: check the motor phases and the PSU (current limit >= 2 A),\n"
+"  try more throttle (--throttle 100)."
+msgstr ""
+"  Тока нет ни в одном варианте: проверьте фазы мотора и ЛБП (ограничение тока >= 2 А),\n"
+"  попробуйте газ побольше (--throttle 100)."
+
+#: bench.py:295
+msgid ""
+"\n"
+"Best variant for {motor}: {conn}, order {perm}.\n"
+"Repeat: {cmd}"
+msgstr ""
+"\n"
+"Лучший вариант ({motor}): {conn}, порядок {perm}.\n"
+"Повтор: {cmd}"
+
+#: bench.py:303
+msgid ""
+"  Not saving: there is a close second variant — check both with spin and store it by hand\n"
+"  (hoverflash.py board set BOARD hall_left=... / hall_right=...)."
+msgstr ""
+"  Не сохраняю: есть близкий второй вариант — проверьте оба через spin и запишите вручную\n"
+"  (hoverflash.py board set ПЛАТА hall_left=... / hall_right=...)."
+
+#: bench.py:180
+msgid "spins smoothly"
+msgstr "крутится ровно"
+
+#: bench.py:211
+msgid "the bench run failed: {err}"
+msgstr "стендовый прогон не выполнился: {err}"
+
+#: bench.py:223
+msgid ""
+"The board runs profile '{profile}' firmware, the bench one is needed:\n"
+"  hoverflash.py build bench --board {board} && hoverflash.py flash firmware/bench_{board}.bin"
+msgstr ""
+"В плате прошивка профиля '{profile}', а нужна стендовая:\n"
+"  hoverflash.py build bench --board {board} && hoverflash.py flash firmware/bench_{board}.bin"
+
+#: bench.py:233
+msgid "the ELF has no symbols {names} — the firmware was built without BENCH_CMD"
+msgstr "в ELF нет символов {names} — прошивка собрана без BENCH_CMD"
+
+#: bench.py:248
+msgid "connectors swapped"
+msgstr "разъёмы переставлены"
+
+#: bench.py:248 bench.py:296
+msgid "connectors as in the firmware"
+msgstr "разъёмы как в прошивке"
+
+#: bench.py:296
+msgid "connectors SWAPPED"
+msgstr "разъёмы ПЕРЕСТАВЛЕНЫ"
+
+#: bench.py:307
+msgid "  Close second variant: {perm}{swapped} — check both with spin, keep the one with less current."
+msgstr "  Близкий второй вариант: {perm}{swapped} — проверьте оба через spin, оставьте тот, где меньше ток."
+
+#: bench.py:180
+msgid " (stopped at the speed limit)"
+msgstr " (остановлен по пределу оборотов)"
+
+#: bench.py:182
+msgid "jerks back and forth — wrong hall order"
+msgstr "дёргается туда-обратно — неверный порядок Холлов"
+
+#: bench.py:192
+msgid "{what} at {t:.2f} s"
+msgstr "{what} на {t:.2f} с"
+
+#: bench.py:308
+msgid " (connectors swapped)"
+msgstr " (разъёмы переставлены)"
+
+#: bench.py:184
+msgid "almost no current: phases not connected, the bridge does not work or too little throttle to move the wheel"
+msgstr "тока почти нет: фазы не подключены, мост не работает или газа мало, чтобы стронуть колесо"
+
+#: bench.py:280
+msgid "swapped  "
+msgstr "переставл."
+
+#: bench.py:280
+msgid "as is    "
+msgstr "как есть  "
+
+#: bench.py:187
+msgid "torque but no rotation — held, jammed or the hall order is shifted"
+msgstr "момент есть, вращения нет — удерживается, заклинило или порядок Холлов сдвинут"
+
+#: bench.py:189
+msgid "current flows but gives no torque in the right direction — wrong hall order"
+msgstr "ток есть, но не создаёт момент в нужную сторону — неверный порядок Холлов"
+
+#: boardcmd.py:21
+msgid "give a board name"
+msgstr "укажите имя платы"
+
+#: boardcmd.py:68
+msgid "unknown which board the firmware was built for (no board field) — rebuild and flash"
+msgstr "неизвестно, для какой платы собрана прошивка (нет поля board) — пересоберите и прошейте"
+
+#: boardcmd.py:76
+msgid "The flash does not match the recorded firmware — reflash it."
+msgstr "Флеш не совпадает с записанной прошивкой — перепрошейте."
+
+#: boardcmd.py:83
+msgid "could not read the battery ADC"
+msgstr "не удалось прочитать АЦП батареи"
+
+#: boardcmd.py:52
+msgid "unknown action {action}"
+msgstr "неизвестное действие {action}"
+
+#: boardcmd.py:86
+msgid "Board {name}: battery ADC {adc} (spread {spread}) at {volts:.2f} V; was {old_adc} at {old_v:.2f} V"
+msgstr "Плата {name}: АЦП батареи {adc} (разброс {spread}) при {volts:.2f} В; было {old_adc} при {old_v:.2f} В"
+
+#: boardcmd.py:89
+msgid "  the old calibration would show {v:.2f} V (error {err:+.2f} V)"
+msgstr "  старая калибровка показала бы {v:.2f} В (ошибка {err:+.2f} В)"
+
+#: boardcmd.py:93
+msgid ""
+"Saved: {path}\n"
+"Rebuild and flash the firmware for the calibration to take effect."
+msgstr ""
+"Сохранено: {path}\n"
+"Пересоберите и прошейте прошивку, чтобы калибровка вступила в силу."
+
+#: boardcmd.py:104
+msgid ""
+"\n"
+"Stored in {path}:\n"
+"  {changes}\n"
+"Next: hoverflash.py build bench --board {board} && hoverflash.py flash firmware/bench_{board}.bin,\n"
+"then check without overrides: hoverflash.py spin --motor {motor}"
+msgstr ""
+"\n"
+"Записано в {path}:\n"
+"  {changes}\n"
+"Дальше: hoverflash.py build bench --board {board} && hoverflash.py flash firmware/bench_{board}.bin,\n"
+"затем проверка без подстановок: hoverflash.py spin --motor {motor}"
+
+#: boardcmd.py:40
+msgid "Created: {path}"
+msgstr "Создано: {path}"
+
+#: boardcmd.py:50
+msgid ""
+"Saved: {path}\n"
+"Rebuild and flash the firmware for the changes to take effect."
+msgstr ""
+"Сохранено: {path}\n"
+"Пересоберите и прошейте прошивку, чтобы изменения вступили в силу."
+
+#: boardcmd.py:58
+msgid "key=value expected, got {value!r}"
+msgstr "ожидается ключ=значение, получено {value!r}"
+
+#: boardcmd.py:32
+msgid "board {name} already exists: {path}"
+msgstr "плата {name} уже есть: {path}"
+
+#: boardcmd.py:45
+msgid "Board {name} matches BOARD_VARIANT={variant}: after the edit the build will differ from the FOC variant — that is fine, --legacy-variant comparison no longer applies."
+msgstr "Плата {name} соответствует BOARD_VARIANT={variant}: после правки сборка будет отличаться от варианта FOC — это нормально, сверка --legacy-variant станет неприменима."
+
+#: boards.py:72
+msgid "power latch (output, 1 = hold)"
+msgstr "самоподхват питания (выход, 1 = держать)"
+
+#: boards.py:73
+msgid "power button (input, 1 = pressed)"
+msgstr "кнопка питания (вход, 1 = нажата)"
+
+#: boards.py:74
+msgid "buzzer (output)"
+msgstr "пищалка (выход)"
+
+#: boards.py:75
+msgid "LED (output; if none, any free pin)"
+msgstr "светодиод (выход; если нет — любой свободный вывод)"
+
+#: boards.py:76
+msgid "charger input (pulled up)"
+msgstr "вход зарядки (с подтяжкой)"
+
+#: boards.py:77
+msgid "battery voltage (ADC)"
+msgstr "напряжение батареи (АЦП)"
+
+#: boards.py:78
+msgid "left bridge DC link current (ADC)"
+msgstr "ток звена левого моста (АЦП)"
+
+#: boards.py:79
+msgid "right bridge DC link current (ADC)"
+msgstr "ток звена правого моста (АЦП)"
+
+#: boards.py:82
+msgid "JTAG pins (PA15, PB3, PB4) as plain GPIO, SWD kept"
+msgstr "выводы JTAG (PA15, PB3, PB4) как обычные GPIO, SWD остаётся"
+
+#: boards.py:83
+msgid "active buzzer (own oscillator): drive a level, not a square wave"
+msgstr "активная пищалка (свой генератор): подавать уровень, а не меандр"
+
+#: boards.py:85
+msgid "calibrate current offsets with the bridge on (AT32: phantom current otherwise)"
+msgstr "калибровать ток покоя при включённом мосте (AT32: иначе фантомный ток)"
+
+#: boards.py:314
+msgid "hall connectors swapped between the bridges — check the other motor separately (spin --search)"
+msgstr "разъёмы Холлов поменяны местами между мостами — второй мотор проверьте отдельно (spin --search)"
+
+#: boards.py:319
+msgid "{bridge}: U, V, W = {pins}"
+msgstr "{bridge}: U, V, W = {pins}"
+
+#: boards.py:149
+msgid "invalid board name: {name!r}"
+msgstr "недопустимое имя платы: {name!r}"
+
+#: boards.py:156
+msgid "no board description {name} ({path}); known: {known}"
+msgstr "нет описания платы {name} ({path}); есть: {known}"
+
+#: boards.py:227
+msgid "{key}: true/false expected, got {value!r}"
+msgstr "{key}: ожидается true/false, получено {value!r}"
+
+#: boards.py:319
+msgid "left bridge"
+msgstr "левый мост"
+
+#: boards.py:319
+msgid "right bridge"
+msgstr "правый мост"
+
+#: boards.py:114
+msgid "{board}: {what}: '{pin}' is not a pin like PA5/PC13"
+msgstr "{board}: {what}: '{pin}' — не вывод вида PA5/PC13"
+
+#: boards.py:117
+msgid "{board}: pin pins.{key} is not set ({what})"
+msgstr "{board}: не задан вывод pins.{key} ({what})"
+
+#: boards.py:120
+msgid "{board}: pins.{key} = {pin} — this pin has no ADC channel"
+msgstr "{board}: pins.{key} = {pin} — у этого вывода нет канала АЦП"
+
+#: boards.py:123
+msgid "{board}: {side} needs three pins U, V, W"
+msgstr "{board}: {side} — нужно три вывода U, V, W"
+
+#: boards.py:130
+msgid "{board}: pin {pin} is used twice: {a} and {b}"
+msgstr "{board}: вывод {pin} занят дважды: {a} и {b}"
+
+#: boards.py:134
+msgid "{board}: unknown feature features.{name}; known: {known}"
+msgstr "{board}: неизвестная особенность features.{name}; есть: {known}"
+
+#: boards.py:245
+msgid "unknown parameter {key}; known: {known}"
+msgstr "неизвестный параметр {key}; есть: {known}"
+
+#: build.py:129
+msgid "Profiles:"
+msgstr "Профили:"
+
+#: build.py:132
+msgid "Boards (boards/*.toml):"
+msgstr "Платы (boards/*.toml):"
+
+#: build.py:75
+msgid "no arm-none-eabi-gcc compiler (sudo apt install gcc-arm-none-eabi)"
+msgstr "нет компилятора arm-none-eabi-gcc (sudo apt install gcc-arm-none-eabi)"
+
+#: build.py:135
+msgid "Quick options: "
+msgstr "Быстрые опции: "
+
+#: build.py:84
+msgid ""
+"Build: profile '{profile}' ({title})\n"
+"       board {board}: {board_title} ({how})\n"
+"       FOC {foc} @ {commit}{dirty}"
+msgstr ""
+"Сборка: профиль '{profile}' ({title})\n"
+"        плата {board}: {board_title} ({how})\n"
+"        FOC {foc} @ {commit}{dirty}"
+
+#: build.py:123
+msgid ""
+"Done: {path} ({size} bytes)\n"
+"  Wiring: {wiring}"
+msgstr ""
+"Готово: {path} ({size} байт)\n"
+"  Подключение: {wiring}"
+
+#: build.py:64
+msgid "unknown profile {name}; known: {known}"
+msgstr "неизвестный профиль {name}; есть: {known}"
+
+#: build.py:70
+msgid "board {name} has no matching BOARD_VARIANT"
+msgstr "у платы {name} нет соответствующего BOARD_VARIANT"
+
+#: build.py:89
+msgid " (+ uncommitted changes)"
+msgstr " (+ незакоммиченные изменения)"
+
+#: build.py:50
+msgid "config.h has no '#define {name}' — option not applied"
+msgstr "в config.h нет '#define {name}' — опция не применена"
+
+#: build.py:72
+msgid "FOC sources not found: {path}"
+msgstr "исходники FOC не найдены: {path}"
+
+#: build.py:108
+msgid "compilation failed:"
+msgstr "ошибка компиляции:"
+
+#: chip.py:79 chip.py:38 chip.py:39
+msgid "unknown"
+msgstr "неизвестно"
+
+#: chip.py:244
+msgid "Erasing and writing (core halted, power held)..."
+msgstr "Стираю и записываю (ядро остановлено, питание удерживается)..."
+
+#: chip.py:254
+msgid ""
+"Done. The MCU was restarted: on hoverboard boards a reset releases the power latch —\n"
+"if the board turned off, power it on with a short button press."
+msgstr ""
+"Готово. МК перезапущен: на платах гироскутера сброс отпускает самоподхват питания —\n"
+"если плата выключилась, включите её коротким нажатием кнопки."
+
+#: chip.py:264
+msgid "Unlocking PERMANENTLY erases the whole flash (the stock firmware). Continue?"
+msgstr "Снятие защиты БЕЗВОЗВРАТНО сотрёт всю флеш-память (заводскую прошивку). Продолжить?"
+
+#: chip.py:266
+msgid "Protection removed, flash erased. The new settings take effect after a power cycle."
+msgstr "Защита снята, флеш стёрта. Новые настройки вступят в силу после перезапуска питания."
+
+#: chip.py:271
+msgid ""
+"Fully unpower the board for 2-3 s (disconnect the PSU/battery, not with the button),\n"
+"then power it and HOLD the button: an empty MCU does not hold the power itself."
+msgstr ""
+"Полностью обесточьте плату на 2-3 с (отключите ЛБП/батарею, не кнопкой),\n"
+"затем подайте питание и ДЕРЖИТЕ кнопку: пустой МК не удерживает питание сам."
+
+#: chip.py:290
+msgid "The board did not come back after the power cycle."
+msgstr "Плата не появилась после перезапуска питания."
+
+#: chip.py:73
+msgid "could not read the core registers"
+msgstr "не удалось прочитать регистры ядра"
+
+#: chip.py:134
+msgid "Read protection is on — the firmware cannot be read."
+msgstr "Защита от чтения включена — прочитать прошивку невозможно."
+
+#: chip.py:136
+msgid "Flash size unknown."
+msgstr "Размер флеш-памяти не определён."
+
+#: chip.py:147
+msgid "Second pass..."
+msgstr "Второй проход..."
+
+#: chip.py:172
+msgid "Verify: match"
+msgstr "Сверка: совпадает"
+
+#: chip.py:225
+msgid "Cancelled."
+msgstr "Отменено."
+
+#: chip.py:231
+msgid "The firmware file is empty."
+msgstr "Файл прошивки пустой."
+
+#: chip.py:233
+msgid "The firmware is larger than the MCU flash."
+msgstr "Прошивка больше флеш-памяти МК."
+
+#: chip.py:235
+msgid "MCU not recognised — flashing cancelled."
+msgstr "МК не опознан — прошивка отменена."
+
+#: chip.py:237
+msgid "Read protection is on. First: hoverflash.py unlock --flash FILE (erases the stock firmware). If unlock was already done, the board has not been power-cycled yet: unlocking takes effect only after a full power cycle."
+msgstr "Включена защита от чтения. Сначала: hoverflash.py unlock --flash ФАЙЛ (сотрёт заводскую прошивку). Если unlock уже был — плату ещё не обесточивали: снятие защиты действует только после полного перезапуска питания."
+
+#: chip.py:247
+msgid "write not confirmed"
+msgstr "запись не подтверждена"
+
+#: chip.py:249
+msgid "The firmware was written with errors! Write it again."
+msgstr "Прошивка записана с ошибками! Повторите запись."
+
+#: chip.py:262
+msgid "Protection is already off, nothing to do."
+msgstr "Защита уже выключена, ничего не делаю."
+
+#: chip.py:282
+msgid "The board was never unpowered."
+msgstr "Плата так и не была обесточена."
+
+#: chip.py:39
+msgid "ON"
+msgstr "ВКЛЮЧЕНА"
+
+#: chip.py:39
+msgid "off"
+msgstr "выключена"
+
+#: chip.py:40
+msgid ""
+"ST-Link:     {stlink}\n"
+"MCU:         {name}\n"
+"Core:        {core}\n"
+"Vendor:      {vendor} (from the debug ROM table)\n"
+"DBGMCU ID:   0x{dbgmcu:08x}\n"
+"Flash:       {flash}\n"
+"Read prot.:  {rdp}\n"
+"UID:         {uid}\n"
+"FOC variant: BOARD_VARIANT={variant}"
+msgstr ""
+"ST-Link:     {stlink}\n"
+"МК:          {name}\n"
+"Ядро:        {core}\n"
+"Производ.:   {vendor} (по ROM-таблице отладки)\n"
+"DBGMCU ID:   0x{dbgmcu:08x}\n"
+"Флеш:        {flash}\n"
+"Защита чт.:  {rdp}\n"
+"UID:         {uid}\n"
+"FOC вариант: BOARD_VARIANT={variant}"
+
+#: chip.py:102
+msgid "unknown MCU"
+msgstr "неизвестный МК"
+
+#: chip.py:151
+msgid "The two reads differ — connection problems, backup not saved."
+msgstr "Два чтения не совпали — проблемы со связью, резервная копия не сохранена."
+
+#: chip.py:161
+msgid ""
+"Saved: {path}\n"
+"  sha256 {sha}\n"
+"  last non-empty byte at ~{kb} KB"
+msgstr ""
+"Сохранено: {path}\n"
+"  sha256 {sha}\n"
+"  последний непустой байт на ~{kb} КБ"
+
+#: chip.py:175
+msgid "Verify: MISMATCH (first difference at 0x{addr:08x})"
+msgstr "Сверка: НЕ СОВПАДАЕТ (первое отличие по адресу 0x{addr:08x})"
+
+#: chip.py:242
+msgid "Write {file} ({size} bytes) to {mcu}?"
+msgstr "Записать {file} ({size} байт) в {mcu}?"
+
+#: chip.py:286
+msgid "The board is back online."
+msgstr "Плата снова на связи."
+
+#: chip.py:38
+msgid "{kb} KB"
+msgstr "{kb} КБ"
+
+#: chip.py:142
+msgid "File already exists: {path}"
+msgstr "Файл уже существует: {path}"
+
+#: chip.py:145
+msgid "Reading the flash ({kb} KB), first pass..."
+msgstr "Читаю флеш ({kb} КБ), первый проход..."
+
+#: chip.py:260
+msgid "Unlocking {mcu} is not implemented/tested."
+msgstr "Снятие защиты для {mcu} не реализовано/не проверено."
+
+#: chip.py:279
+msgid "Power lost, waiting for power on..."
+msgstr "Питание пропало, жду включения..."
+
+#: chip.py:100
+msgid "STM32F103 ({density}) or compatible"
+msgstr "STM32F103 ({density}) или совместимый"
+
+#: chip.py:156
+msgid "This backup already exists: {path}"
+msgstr "Такая резервная копия уже есть: {path}"
+
+#: chip.py:118
+msgid "Waiting for the board (up to {sec} s): power it on with a short button press..."
+msgstr "Жду плату (до {sec} с): включите её коротким нажатием кнопки..."
+
+#: diag.py:223
+msgid "Ctrl+C to quit\n"
+msgstr "Ctrl+C — выход\n"
+
+#: diag.py:362
+msgid "ST-Link on USB"
+msgstr "ST-Link на USB"
+
+#: diag.py:380
+msgid "FOC sources"
+msgstr "Исходники FOC"
+
+#: diag.py:70
+msgid "no arm-none-eabi-nm (sudo apt install binutils-arm-none-eabi)"
+msgstr "нет arm-none-eabi-nm (sudo apt install binutils-arm-none-eabi)"
+
+#: diag.py:202
+msgid "Bat ?"
+msgstr "Бат ?"
+
+#: diag.py:222
+msgid "the flash content does not match this ELF — values may be wrong"
+msgstr "содержимое флеш-памяти не совпадает с этим ELF — значения могут быть неверными"
+
+#: diag.py:250
+msgid "Firmware in flash = ELF"
+msgstr "Прошивка во флеш = ELF"
+
+#: diag.py:260
+msgid "Main loop"
+msgstr "Основной цикл"
+
+#: diag.py:264
+msgid "Control interrupt (16 kHz)"
+msgstr "Прерывание управления (16 кГц)"
+
+#: diag.py:268
+msgid "Power latch"
+msgstr "Самоподхват питания"
+
+#: diag.py:271
+msgid "Power button"
+msgstr "Кнопка питания"
+
+#: diag.py:290
+msgid "Current sensors (ADC)"
+msgstr "Датчики тока (АЦП)"
+
+#: diag.py:300
+msgid " (expected if the motors are not connected)"
+msgstr " (если моторы не подключены — это ожидаемо)"
+
+#: diag.py:362
+msgid "not found"
+msgstr "не найден"
+
+#: diag.py:94
+msgid "I do not know which firmware this board runs. Flash it with hoverflash flash (a file from firmware/), check it with verify, or pass --elf PATH.elf"
+msgstr "Не знаю, какая прошивка записана в эту плату. Прошейте её через hoverflash flash (файл из firmware/), сверьте командой verify или укажите --elf ПУТЬ.elf"
+
+#: diag.py:204
+msgid "latch {v}"
+msgstr "самоподхв {v}"
+
+#: diag.py:204
+msgid "button {v}"
+msgstr "кнопка {v}"
+
+#: diag.py:205
+msgid "Hall L {l} R {r}"
+msgstr "Холл L {l} R {r}"
+
+#: diag.py:206
+msgid "rpm L {l} R {r}"
+msgstr "об/мин L {l} R {r}"
+
+#: diag.py:208
+msgid "handles {a}/{b}"
+msgstr "ручки {a}/{b}"
+
+#: diag.py:209
+msgid "ADC timeout {v}"
+msgstr "АЦП-таймаут {v}"
+
+#: diag.py:209
+msgid "enable {v}"
+msgstr "вкл {v}"
+
+#: diag.py:219
+msgid "Firmware: {file} ({title}), board {board}"
+msgstr "Прошивка: {file} ({title}), плата {board}"
+
+#: diag.py:231
+msgid "the board stopped answering (turned off?)"
+msgstr "плата перестала отвечать (выключилась?)"
+
+#: diag.py:251
+msgid "the flash holds other firmware — reflash or pass the right --elf"
+msgstr "во флеш другая прошивка — перепрошейте или укажите верный --elf"
+
+#: diag.py:269
+msgid "held"
+msgstr "удерживается"
+
+#: diag.py:269
+msgid "the latch pin is 0 — wrong board file for this board?"
+msgstr "вывод самоподхвата в 0 — неверный файл платы для этой платы?"
+
+#: diag.py:272
+msgid "released"
+msgstr "отпущена"
+
+#: diag.py:272
+msgid "reads as pressed (do not hold the button during the test)"
+msgstr "читается нажатой (не держите кнопку во время теста)"
+
+#: diag.py:279
+msgid "Battery voltage"
+msgstr "Напряжение батареи"
+
+#: diag.py:286
+msgid "Board temperature"
+msgstr "Температура платы"
+
+#: diag.py:308
+msgid "Handles (ADC)"
+msgstr "Ручки (АЦП)"
+
+#: diag.py:315
+msgid "input 1 (brake)"
+msgstr "вход 1 (тормоз)"
+
+#: diag.py:315
+msgid "input 2 (throttle)"
+msgstr "вход 2 (газ)"
+
+#: diag.py:337
+msgid ""
+"\n"
+"Total: {ok} OK, {warns} warnings, {fails} errors"
+msgstr ""
+"\n"
+"Итого: {ok} OK, {warns} предупреждений, {fails} ошибок"
+
+#: diag.py:376
+msgid "ST-Link firmware"
+msgstr "Прошивка ST-Link"
+
+#: diag.py:98
+msgid "ELF not found: {path}"
+msgstr "ELF не найден: {path}"
+
+#: diag.py:202
+msgid "Bat {v:5.2f}V"
+msgstr "Бат {v:5.2f}В"
+
+#: diag.py:220
+msgid "no description"
+msgstr "без описания"
+
+#: diag.py:262
+msgid " — the loop is stuck (core halted/hung?)"
+msgstr " — цикл стоит (ядро остановлено/зависло?)"
+
+#: diag.py:265
+msgid " — PWM/ADC/DMA not running (clocks?)"
+msgstr " — ШИМ/АЦП/DMA не работают (тактирование?)"
+
+#: diag.py:291
+msgid "saturated: "
+msgstr "в насыщении: "
+
+#: diag.py:370
+msgid "   (the board does not answer — fine if it is off)"
+msgstr "   (плата не отвечает — это нормально, если она выключена)"
+
+#: diag.py:261
+msgid "{n:.0f} iterations/s (normal ~200)"
+msgstr "{n:.0f} итераций/с (норма ~200)"
+
+#: diag.py:265
+msgid "{n:.0f} Hz"
+msgstr "{n:.0f} Гц"
+
+#: diag.py:280
+msgid "{v:.2f} V at {cells}S (normal {lo:.0f}–{hi:.0f} V). If it differs from the real one, calibrate: hoverflash.py calibrate-battery --volts V (raw ADC: {raw})"
+msgstr "{v:.2f} В при {cells}S (норма {lo:.0f}–{hi:.0f} В). Если отличается от реального — откалибруйте: hoverflash.py calibrate-battery --volts V (сырое АЦП: {raw})"
+
+#: diag.py:301
+msgid "{motor}: errors"
+msgstr "{motor}: ошибки"
+
+#: diag.py:303
+msgid "{motor}: hall sensors"
+msgstr "{motor}: датчики Холла"
+
+#: diag.py:304
+msgid " — all lines equal: sensors not connected/no 5 V supply"
+msgstr " — все линии одинаковы: датчики не подключены/нет питания 5 В"
+
+#: diag.py:310
+msgid " — timeout: handles not connected, out of range or calibration needed (button >5 s, press the handles fully, short press)"
+msgstr " — таймаут: ручки не подключены, вне диапазона или нужна калибровка (кнопка >5 с, прожать ручки, коротко нажать)"
+
+#: diag.py:356
+msgid "not found (sudo apt install {pkg})"
+msgstr "не найден (sudo apt install {pkg})"
+
+#: diag.py:377
+msgid " — old: clones with this version could not access memory; update it (STSW-LINK007)"
+msgstr " — старая: у клонов с такой версией не работал доступ к памяти; обновите (STSW-LINK007)"
+
+#: diag.py:309
+msgid "input1={a} input2={b}"
+msgstr "вход1={a} вход2={b}"
+
+#: diag.py:321 diag.py:326
+msgid "Handle at rest, {what}"
+msgstr "Покой ручки, {what}"
+
+#: diag.py:322
+msgid "{raw} = {pct:.0f}% of travel (range {lo}..{hi}). The handle is pressed or the input is floating — do NOT connect motors without handles: the firmware may take it for throttle"
+msgstr "{raw} = {pct:.0f}% хода (диапазон {lo}..{hi}). Ручка нажата или вход висит в воздухе — НЕ подключайте моторы без ручек: прошивка может принять это за газ"
+
+#: diag.py:327
+msgid "{raw} ({pct:.0f}% of travel)"
+msgstr "{raw} ({pct:.0f}% хода)"
+
+#: errors.py:80
+msgid "hall sensors not connected (all lines in the same state)"
+msgstr "датчики Холла не подключены (все линии в одном состоянии)"
+
+#: errors.py:81
+msgid "short/invalid hall sensor combination"
+msgstr "КЗ/недопустимая комбинация датчиков Холла"
+
+#: errors.py:82
+msgid "motor does not turn when voltage is applied (blocked or phases not connected)"
+msgstr "мотор не вращается при подаче напряжения (заблокирован или не подключены фазы)"
+
+#: errors.py:13
+msgid "No USB access to the ST-Link."
+msgstr "Нет доступа к ST-Link по USB."
+
+#: errors.py:14
+msgid "Install the udev rules (stlink-tools/openocd package) and replug the adapter, or run: sudo udevadm control --reload-rules && sudo udevadm trigger"
+msgstr "Установите udev-правила (пакет stlink-tools/openocd) и переподключите адаптер, либо выполните: sudo udevadm control --reload-rules && sudo udevadm trigger"
+
+#: errors.py:17
+msgid "ST-Link not found."
+msgstr "ST-Link не найден."
+
+#: errors.py:18
+msgid "Check the adapter USB cable (lsusb | grep 0483)."
+msgstr "Проверьте USB-кабель адаптера (lsusb | grep 0483)."
+
+#: errors.py:20
+msgid "The MCU answers over SWD (IDCODE is read), but memory access is refused."
+msgstr "МК отвечает по SWD (IDCODE читается), но доступ к памяти отклоняется."
+
+#: errors.py:21
+msgid "1) The board may be unpowered: the MCU is weakly powered from the SWD lines — power the board on. 2) Old/buggy ST-Link firmware (a clone with V2J28 behaved like this) — update the adapter with ST STSW-LINK007 (the doctor command shows the version)."
+msgstr "1) Плата может быть обесточена: МК слабо запитан от линий SWD — включите плату. 2) Старая/сбойная прошивка ST-Link (так вёл себя клон с V2J28) — обновите адаптер утилитой ST STSW-LINK007 (команда doctor покажет версию)."
+
+#: errors.py:25
+msgid "The MCU does not answer over SWD."
+msgstr "МК не отвечает по SWD."
+
+#: errors.py:26
+msgid "The board is off, or SWCLK/SWDIO/GND are miswired (try swapping SWCLK and SWDIO). On hoverboard boards the SWD header top to bottom is usually 3V3, SWCLK, GND, SWDIO; do not connect the adapter's 3V3."
+msgstr "Плата выключена, или неверно подключены SWCLK/SWDIO/GND (попробуйте поменять SWCLK и SWDIO местами). На платах гироскутера SWD-разъём сверху вниз обычно 3V3, SWCLK, GND, SWDIO; 3V3 адаптера не подключать."
+
+#: errors.py:30
+msgid "Connection to the MCU was lost while working."
+msgstr "Связь с МК пропала во время работы."
+
+#: errors.py:31
+msgid "Most likely the board turned off: the MCU was reset/released the power latch, or the button was pressed."
+msgstr "Скорее всего, плата выключилась: МК был сброшен/отпустил самоподхват питания, или нажата кнопка."
+
+#: errors.py:33
+msgid "The debug port IDCODE is not an STM32 one (GD32/AT32/clone)."
+msgstr "IDCODE отладочного порта не как у STM32 (GD32/AT32/клон)."
+
+#: errors.py:34
+msgid "Use 'set CPUTAPID 0' (the script does it itself)."
+msgstr "Используйте 'set CPUTAPID 0' (скрипт делает это сам)."
+
+#: errors.py:36
+msgid "openocd does not know this MCU (often AT32F403)."
+msgstr "openocd не знает этот МК (часто AT32F403)."
+
+#: errors.py:37
+msgid "For AT32 the script writes the flash through registers, this openocd driver is not needed."
+msgstr "Для AT32 скрипт пишет флеш через регистры, этот драйвер openocd не нужен."
+
+#: errors.py:39
+msgid "Flash read/write protection is on."
+msgstr "Включена защита флеш-памяти от чтения/записи."
+
+#: errors.py:40
+msgid "Remove it with unlock (erases the firmware), then power-cycle the board."
+msgstr "Снимите защиту командой unlock (сотрёт прошивку), затем перезапустите питание платы."
+
+#: errors.py:42
+msgid "Fast CRC check failed (normal for AT32)."
+msgstr "Быстрая проверка CRC не сработала (норма для AT32)."
+
+#: errors.py:43
+msgid "Not an error: verification is done by reading back byte by byte."
+msgstr "Не ошибка: сверка выполняется побайтовым чтением."
+
+#: errors.py:45
+msgid "The command needs a halted core."
+msgstr "Команда требует остановленного ядра."
+
+#: errors.py:46
+msgid "Usually a second run helps; if not, the board turns off right after halt."
+msgstr "Обычно повторный запуск помогает; если нет — плата выключается сразу после halt."
+
+#: errors.py:48
+msgid "The core did not halt in time."
+msgstr "Ядро не остановилось вовремя."
+
+#: errors.py:49
+msgid "The board may have turned off, or the MCU is in an unusual state; try connecting under reset (NRST)."
+msgstr "Плата могла выключиться, либо МК в нестандартном состоянии; попробуйте подключение под сбросом (NRST)."
+
+#: errors.py:51
+msgid "The flash algorithm did not finish (interrupted by the running firmware)."
+msgstr "Алгоритм записи флеша не завершился (мешает работающая прошивка)."
+
+#: errors.py:52
+msgid "Run flash again: the script disables DMA and interrupts before writing."
+msgstr "Повторите flash: перед записью скрипт выключает DMA и прерывания."
+
+#: errors.py:68
+msgid "1 low beep, repeating"
+msgstr "1 низкий сигнал, повторяется"
+
+#: errors.py:68
+msgid "motor error (z_errCode): hall sensors not connected/shorted or motor blocked"
+msgstr "ошибка мотора (z_errCode): датчики Холла не подключены/КЗ или мотор заблокирован"
+
+#: errors.py:69
+msgid "2 low beeps"
+msgstr "2 низких сигнала"
+
+#: errors.py:69
+msgid "ADC timeout: throttle/brake handles not connected or outside the calibrated range"
+msgstr "таймаут АЦП: ручки газа/тормоза не подключены или вне диапазона калибровки"
+
+#: errors.py:70
+msgid "3 low beeps"
+msgstr "3 низких сигнала"
+
+#: errors.py:70
+msgid "serial port timeout"
+msgstr "таймаут последовательного порта"
+
+#: errors.py:71
+msgid "4 low beeps"
+msgstr "4 низких сигнала"
+
+#: errors.py:71
+msgid "PPM/PWM/Nunchuk timeout"
+msgstr "таймаут PPM/PWM/Nunchuk"
+
+#: errors.py:72
+msgid "5 low beeps"
+msgstr "5 низких сигналов"
+
+#: errors.py:72
+msgid "board overheating (TEMP_WARNING)"
+msgstr "перегрев платы (TEMP_WARNING)"
+
+#: errors.py:73
+msgid "fast medium beep"
+msgstr "частый средний сигнал"
+
+#: errors.py:73
+msgid "battery: level 1 (low charge)"
+msgstr "батарея: уровень 1 (низкий заряд)"
+
+#: errors.py:74
+msgid "slow medium beep"
+msgstr "редкий средний сигнал"
+
+#: errors.py:74
+msgid "battery: level 2"
+msgstr "батарея: уровень 2"
+
+#: errors.py:75
+msgid "fast high beeps"
+msgstr "быстрые высокие сигналы"
+
+#: errors.py:75
+msgid "driving backwards (BEEPS_BACKWARD)"
+msgstr "движение назад (BEEPS_BACKWARD)"
+
+#: errors.py:88
+msgid "no errors"
+msgstr "нет ошибок"
+
+#: errors.py:89
+msgid "code {code}"
+msgstr "код {code}"
+
+#: identify.py:37
+msgid "PWM"
+msgstr "ШИМ"
+
+#: identify.py:37
+msgid "phase current"
+msgstr "ток фазы"
+
+#: identify.py:37
+msgid "power latch"
+msgstr "самоподхват"
+
+#: identify.py:55
+msgid "buzzer"
+msgstr "пищалка"
+
+#: identify.py:56
+msgid "button"
+msgstr "кнопка"
+
+#: identify.py:57
+msgid "battery"
+msgstr "батарея"
+
+#: identify.py:184
+msgid "Match with known pinouts:"
+msgstr "Совпадение с известными разводками:"
+
+#: identify.py:213
+msgid ""
+"\n"
+"Result: the pinout does NOT confidently match any known one. Do not flash FOC\n"
+"until the pins are found. Candidates by pin setup:"
+msgstr ""
+"\n"
+"Итог: разводка НЕ совпадает уверенно ни с одной известной. Прошивать FOC нельзя,\n"
+"пока не найдены выводы. Кандидаты по настройке выводов:"
+
+#: identify.py:220
+msgid "  For a new board: hoverflash.py board new NAME --from CLOSEST latch=... buzzer=..."
+msgstr "  Для новой платы: hoverflash.py board new ИМЯ --from БЛИЖАЙШАЯ latch=... buzzer=..."
+
+#: identify.py:58
+msgid "LED"
+msgstr "светодиод"
+
+#: identify.py:163
+msgid ""
+"Cortex-M0 core: most likely a split board (Gen2, GD32F130/STM32F030 etc.).\n"
+"hoverboard-firmware-hack-FOC does not fit it — see RoboDurden/Hoverboard-Firmware-Hack-Gen2.x."
+msgstr ""
+"Ядро Cortex-M0: это, скорее всего, плата из двух половин (Gen2, GD32F130/STM32F030 и т.п.).\n"
+"hoverboard-firmware-hack-FOC для неё не подходит — см. RoboDurden/Hoverboard-Firmware-Hack-Gen2.x."
+
+#: identify.py:174
+msgid ""
+"All pins are in the reset state — no firmware running (the MCU is erased, or the board is held\n"
+"on by the button without firmware). The pinout cannot be detected: running firmware is needed."
+msgstr ""
+"Все выводы в состоянии после сброса — прошивка не запущена (МК стёрт, или плату включили\n"
+"удержанием кнопки без прошивки). Разводку определить нельзя: нужна работающая прошивка."
+
+#: identify.py:188
+msgid "  (pinout for another MCU)"
+msgstr "  (разводка для другого МК)"
+
+#: identify.py:52 identify.py:52
+msgid "DC current"
+msgstr "ток звена"
+
+#: identify.py:53
+msgid "hall sensor"
+msgstr "датчик Холла"
+
+#: identify.py:179
+msgid "PWM timers on: {timers};  ADC channels in use: {channels}\n"
+msgstr "Таймеры ШИМ включены: {timers};  каналы АЦП в работе: {channels}\n"
+
+#: identify.py:194
+msgid ""
+"\n"
+"Board {name} in detail:"
+msgstr ""
+"\n"
+"Плата {name} подробно:"
+
+#: identify.py:204
+msgid "  PWM pins in alternate function mode: {ok}/{n}"
+msgstr "  ШИМ-выводы в режиме альт. функции: {ok}/{n}"
+
+#: identify.py:208
+msgid " or "
+msgstr " или "
+
+#: identify.py:217
+msgid ""
+"  outputs (latch, buzzer, LED): {outs}\n"
+"  analog (currents, battery):   {ana}\n"
+"  registers saved to {path}"
+msgstr ""
+"  выходы (самоподхват, пищалка, светодиод): {outs}\n"
+"  аналоговые (токи, батарея):              {ana}\n"
+"  регистры сохранены в {path}"
+
+#: identify.py:180 identify.py:181
+msgid "none"
+msgstr "нет"
+
+#: identify.py:201
+msgid "  {mark} {pin:5} {role:13} expected {want:6} got {got}"
+msgstr "  {mark} {pin:5} {role:13} ожидается {want:6} есть {got}"
+
+#: identify.py:209
+msgid ""
+"\n"
+"Result: {name} ({title}). Build: hoverflash.py build PROFILE {boards}\n"
+"  On a new board run the motors first with the bench firmware (build bench + spin --search)."
+msgstr ""
+"\n"
+"Итог: {name} ({title}). Сборка: hoverflash.py build ПРОФИЛЬ {boards}\n"
+"  На новой плате первые запуски моторов — стендовой прошивкой (build bench + spin --search)."
+
+#: log.py:41
+msgid "WARNING: "
+msgstr "ВНИМАНИЕ: "
+
+#: log.py:45
+msgid "ERROR: "
+msgstr "ОШИБКА: "
+
+#: ocd.py:106
+msgid "no access to the ST-Link"
+msgstr "нет доступа к ST-Link"
+
+#: ocd.py:108
+msgid "ST-Link not found"
+msgstr "ST-Link не найден"
+
+#: ocd.py:110
+msgid "the board does not answer over SWD"
+msgstr "плата не отвечает по SWD"
+
+#: ocd.py:86
+msgid "openocd not found. Install: sudo apt install openocd"
+msgstr "openocd не найден. Установите: sudo apt install openocd"
+
+#: ocd.py:89
+msgid "openocd did not answer in time"
+msgstr "openocd не ответил вовремя"
+
+#: ocd.py:114
+msgid "openocd exited with code {code}"
+msgstr "openocd завершился с кодом {code}"
+
+#: ocd.py:125
+msgid "Full log: {path}"
+msgstr "Полный лог: {path}"
+
+#: profiles.py:15
+msgid "Throttle + brake (hall), reverse by double brake press, braking when the throttle is released"
+msgstr "Газ + тормоз (Холл), задний ход двойным нажатием тормоза, торможение при отпускании газа"
+
+#: profiles.py:16
+msgid "Left sideboard cable: brake → PA2 (input 1), throttle → PA3 (input 2), handles powered from 3.3 V (NOT 15 V!)."
+msgstr "Левый кабель гироплаты: тормоз → PA2 (вход 1), газ → PA3 (вход 2), питание ручек 3.3 В (НЕ 15 В!)."
+
+#: profiles.py:22
+msgid "Like hovercar, but torque mode + adjustable electric brake when the throttle is released"
+msgstr "Как hovercar, но режим по моменту + настраиваемый электротормоз при отпускании газа"
+
+#: profiles.py:23
+msgid "Same as hovercar."
+msgstr "Как hovercar."
+
+#: profiles.py:30
+msgid "BENCH: throttle and hall order are set by the spin command via the debugger, handles are ignored. Not for riding"
+msgstr "СТЕНД: газ и порядок Холлов задаются командой spin через отладчик, ручки игнорируются. Не для езды"
+
+#: profiles.py:32
+msgid "No handles needed. Wheels in the air, bench PSU with a 1-2 A current limit."
+msgstr "Ручки не нужны. Колёса в воздухе, ЛБП с ограничением тока 1-2 А."
+
+#: profiles.py:38
+msgid "Single throttle (hall/potentiometer), forward only, braking on release"
+msgstr "Одна ручка газа (Холл/потенциометр), только вперёд, торможение при отпускании"
+
+#: profiles.py:39
+msgid "Left sideboard cable: throttle → PA3 (input 2), handle powered from 3.3 V (NOT 15 V!). Input 1 unused."
+msgstr "Левый кабель гироплаты: газ → PA3 (вход 2), питание ручки 3.3 В (НЕ 15 В!). Вход 1 отключён."

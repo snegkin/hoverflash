@@ -1,14 +1,14 @@
-"""Стендовый прогон моторов через отладчик (прошивка профиля bench, FOC с BENCH_CMD).
+"""Bench motor runs through the debugger (bench profile firmware, FOC with BENCH_CMD).
 
-Весь прогон — один сеанс openocd: Tcl-цикл каждые ~40 мс меняет bench_seq (пульс),
-задаёт газ и снимает обороты, ошибки, iq/id и ток звена выбранного мотора. Если пульс
-пропал (скрипт упал, адаптер выдернули) — прошивка сама обнуляет газ через 0.3 с.
+A run is one openocd session: a Tcl loop every ~40 ms changes bench_seq (heartbeat),
+sets the throttle and reads speed, errors, iq/id and the DC link current of the chosen motor.
+If the heartbeat stops (script crashed, adapter unplugged) the firmware zeroes the throttle in 0.3 s.
 
-Автостоп прямо в цикле (решение за ~40 мс, без Python):
-  * обороты ~0, а ток большой несколько замеров подряд (удерживается / неверный порядок
-    Холлов) — газ в ноль, не дожидаясь конца импульса;
-  * обороты выше предела; ошибка мотора в прошивке.
-После импульса — диагноз по оборотам и разложению тока на iq (момент) и id (намагничивание).
+Autostop right in the loop (decided within ~40 ms, without Python):
+  * speed ~0 while the current is high for several samples (held / wrong hall order) —
+    throttle to zero without waiting for the end of the pulse;
+  * speed above the limit; motor error in the firmware.
+After the pulse — a diagnosis from the speed and the current split into iq (torque) and id (flux).
 """
 
 import math
@@ -19,26 +19,27 @@ from . import log, ocd
 from .chip import Chip
 from .diag import find_elf, symbols, elf_matches_flash
 from .errors import decode_errcode
+from .i18n import N_, _
 
-A2BIT = 50          # отсчётов АЦП тока на 1 А (A2BIT_CONV в FOC)
-IQ_SCALE = 16 * A2BIT   # iq/id контроллера — fixdt(1,16,4) в отсчётах АЦП
-# Колёса держат руками: короткие импульсы на малом газе. Прошивка дополнительно
-# ограничивает газ BENCH_CMD_MAX (100) и ток I_MOT_MAX (3 А) профиля bench.
+A2BIT = 50          # current ADC counts per 1 A (A2BIT_CONV in FOC)
+IQ_SCALE = 16 * A2BIT   # controller iq/id are fixdt(1,16,4) in ADC counts
+# Wheels are held by hand: short pulses at low throttle. The firmware also limits
+# the throttle to BENCH_CMD_MAX (100) and the current to I_MOT_MAX (3 A) of the bench profile.
 MAX_RUN_S = 1.0
 MAX_THROTTLE = 100
 RAMP_S = 0.3
-STALL_AFTER_S = RAMP_S + 0.15   # раньше колесо может ещё трогаться с места
+STALL_AFTER_S = RAMP_S + 0.15   # before that the wheel may still be starting
 STALL_RPM = 3
-STALL_AMP = 0.5                 # |ток| выше этого при стоящем колесе — признак удержания/неверных Холлов
-STALL_SAMPLES = 3               # подряд (~120 мс)
+STALL_AMP = 0.5                 # |current| above this with the wheel standing still: held or wrong halls
+STALL_SAMPLES = 3               # in a row (~120 ms)
 NO_CURRENT_AMP = 0.15
 PERMS = ["UVW", "UWV", "VUW", "VWU", "WUV", "WVU"]
-MOTORS = {"L": (0, 1, "левый"), "R": (1, 2, "правый")}
+MOTORS = {"L": (0, 1, N_("Left motor")), "R": (1, 2, N_("Right motor"))}
 
-# коды остановки из Tcl
-STOP_TEXT = {"stall": "автостоп: колесо стоит при большом токе",
-             "overspeed": "автостоп: превышен предел оборотов",
-             "error": "автостоп: ошибка мотора в прошивке"}
+# stop codes from Tcl
+STOP_TEXT = {"stall": N_("autostop: wheel stands still at high current"),
+             "overspeed": N_("autostop: speed limit exceeded"),
+             "error": N_("autostop: motor error in the firmware")}
 
 
 @dataclass
@@ -84,7 +85,7 @@ mwb {a['bench_hall_perm']} {perm[0]}
 mwb [expr {{{a['bench_hall_perm']} + 1}}] {perm[1]}
 mwb {a['bench_hall_swap']} {swap}
 mwb {a['bench_motor']} {mask}
-# дать прошивке включить моторы (нужно: нет ошибок и команды около 0)
+# let the firmware enable the motors (needs: no errors and commands near 0)
 set t0 [clock milliseconds]
 while {{[clock milliseconds] - $t0 < 700}} {{ beat; sleep 40 }}
 echo "@@EN0=[read_memory {a['enable']} 8 1]"
@@ -148,14 +149,14 @@ def _diagnose(samples: list[Sample], enabled: bool, stop: str, stop_t: float) ->
     r = Result(samples, enabled, stop, stop_t, "", "")
     r.errs = tuple(sorted({s.err for s in samples if s.err}))
     if not enabled:
-        r.verdict, r.text = "not_enabled", "мотор не включился (ошибка мотора или ненулевая команда до импульса)"
+        r.verdict, r.text = "not_enabled", _("the motor was not enabled (motor error or non-zero command before the pulse)")
         return r
-    # окно оценки: газ подан, разгон прошёл (а при автостопе — до момента остановки)
+    # evaluation window: throttle applied, ramp done (with autostop: up to the stop)
     win = [s for s in samples if s.thr != 0 and s.t >= RAMP_S + 0.1]
     if not win:
         win = [s for s in samples if s.thr != 0][-STALL_SAMPLES:]
     if not win:
-        r.verdict, r.text = "no_current", "газ не подавался"
+        r.verdict, r.text = "no_current", _("no throttle was applied")
         return r
     rpm = [s.rpm for s in win]
     r.rpm, r.jitter = statistics.mean(rpm), statistics.pstdev(rpm)
@@ -169,27 +170,26 @@ def _diagnose(samples: list[Sample], enabled: bool, stop: str, stop_t: float) ->
     bad_hall = sorted({s.hall for s in samples if s.hall in (0, 7)})
     if bad_hall:
         r.verdict = "hall_invalid"
-        r.text = (f"недопустимое состояние Холлов {', '.join(f'{h:03b}' for h in bad_hall)} — линия Холла "
-                  "не на том выводе, оборвана или нет питания датчиков; обороты недостоверны")
+        r.text = _("invalid hall state {states} — a hall line is on the wrong pin, broken or the sensors "
+                   "are not powered; the speed is unreliable").format(states=", ".join(f"{h:03b}" for h in bad_hall))
     elif r.errs and stop != "stall":
         r.verdict = "error"
-        r.text = "ошибка мотора: " + "; ".join(d for e in r.errs for d in decode_errcode(e))
+        r.text = _("motor error: ") + "; ".join(d for e in r.errs for d in decode_errcode(e))
     elif (abs(r.rpm) >= 10 or stop == "overspeed") and same_sign >= 0.8 and r.jitter < 0.5 * max(abs(r.rpm), 1):
         r.verdict = "spinning"
-        r.text = "крутится ровно" + (" (остановлен по пределу оборотов)" if stop == "overspeed" else "")
+        r.text = _("spins smoothly") + (_(" (stopped at the speed limit)") if stop == "overspeed" else "")
     elif moving and (same_sign < 0.8 or r.jitter >= 0.5 * max(abs(r.rpm), 1)):
-        r.verdict, r.text = "jerky", "дёргается туда-обратно — неверный порядок Холлов"
+        r.verdict, r.text = "jerky", _("jerks back and forth — wrong hall order")
     elif r.amp < NO_CURRENT_AMP:
-        r.verdict, r.text = "no_current", ("тока почти нет: фазы не подключены, мост не работает "
-                                           "или газа мало, чтобы стронуть колесо")
+        r.verdict, r.text = "no_current", _("almost no current: phases not connected, the bridge does not work "
+                                            "or too little throttle to move the wheel")
     elif iq * pwm_sign > 0 and abs(iq) >= abs(idd):
-        r.verdict, r.text = "held", ("момент есть, вращения нет — удерживается, заклинило "
-                                     "или порядок Холлов сдвинут")
+        r.verdict, r.text = "held", _("torque but no rotation — held, jammed or the hall order is shifted")
     else:
-        r.verdict, r.text = "wrong_halls", ("ток есть, но не создаёт момент в нужную сторону — "
-                                            "неверный порядок Холлов")
+        r.verdict, r.text = "wrong_halls", _("current flows but gives no torque in the right direction — "
+                                             "wrong hall order")
     if stop and stop != "overspeed":
-        r.text += f"  [{STOP_TEXT[stop]} на {stop_t:.2f} с]"
+        r.text += "  [" + _("{what} at {t:.2f} s").format(what=_(STOP_TEXT[stop]), t=stop_t) + "]"
     return r
 
 
@@ -207,8 +207,8 @@ def run(sy: dict, motor: str, throttle: int, run_s=MAX_RUN_S, coast_s=0.8, perm=
                               c / A2BIT, h, en))
     samples.sort(key=lambda s: s.t)
     if not samples:
-        err = next((l for l in ocd.last_log().splitlines() if "Error" in l), "нет данных")
-        raise ocd.OpenOCDError(f"стендовый прогон не выполнился: {err.strip()}", ocd.last_log())
+        err = next((l for l in ocd.last_log().splitlines() if "Error" in l), _("no data"))
+        raise ocd.OpenOCDError(_("the bench run failed: {err}").format(err=err.strip()), ocd.last_log())
     stop, stop_t = "", 0.0
     if "STOP" in raw:
         what, t = raw["STOP"].split()
@@ -219,22 +219,23 @@ def run(sy: dict, motor: str, throttle: int, run_s=MAX_RUN_S, coast_s=0.8, perm=
 def _check_fw(chip: Chip) -> dict:
     elf, meta = find_elf(chip, None)
     if meta.get("profile") != "bench":
-        raise SystemExit(f"В плате прошивка профиля '{meta.get('profile')}', а нужна стендовая:\n"
-                         f"  hoverflash.py build bench --board {meta.get('board', 'ПЛАТА')} && "
-                         f"hoverflash.py flash firmware/bench_{meta.get('board', 'ПЛАТА')}.bin")
+        board = meta.get("board", "BOARD")
+        raise SystemExit(_("The board runs profile '{profile}' firmware, the bench one is needed:\n"
+                           "  hoverflash.py build bench --board {board} && "
+                           "hoverflash.py flash firmware/bench_{board}.bin").format(profile=meta.get("profile"), board=board))
     if not elf_matches_flash(elf):
-        raise SystemExit("Флеш не совпадает с записанной стендовой прошивкой — перепрошейте.")
+        raise SystemExit(_("The flash does not match the recorded bench firmware — reflash it."))
     sy = symbols(elf)
     need = ("bench_seq", "bench_throttle", "bench_hall_perm", "bench_motor", "curL_DC",
             "rtU_Left", "rtU_Right", "pwml", "pwmr")
     missing = [k for k in need if k not in sy]
     if missing:
-        raise SystemExit(f"в ELF нет символов {missing} — прошивка собрана без BENCH_CMD")
+        raise SystemExit(_("the ELF has no symbols {names} — the firmware was built without BENCH_CMD").format(names=missing))
     return sy
 
 
 def _fmt(r: Result) -> str:
-    return f"{r.rpm:6.0f} об/мин ±{r.jitter:<3.0f} {r.amp:4.2f} А — {r.text}"
+    return _("{rpm:6.0f} rpm ±{jitter:<3.0f} {amp:4.2f} A — {text}").format(rpm=r.rpm, jitter=r.jitter, amp=r.amp, text=r.text)
 
 
 def spin(chip: Chip, throttle: int, run_s: float, perm: tuple[int, int], swap: int, motor: str,
@@ -242,14 +243,15 @@ def spin(chip: Chip, throttle: int, run_s: float, perm: tuple[int, int], swap: i
     sy = _check_fw(chip)
     side, _mask, name = MOTORS[motor]
     run_s = min(run_s, MAX_RUN_S)
-    log.info(f"Мотор {name}: газ {throttle} (из 1000), {run_s:.1f} с, предел {rpm_max} об/мин; "
-             f"порядок Холлов {PERMS[perm[side]]}, разъёмы {'переставлены' if swap else 'как в прошивке'}")
+    log.info(_("{motor}: throttle {thr} (of 1000), {t:.1f} s, limit {rpm} rpm; hall order {perm}, {conn}").format(
+        motor=_(name), thr=throttle, t=run_s, rpm=rpm_max, perm=PERMS[perm[side]],
+        conn=_("connectors swapped") if swap else _("connectors as in the firmware")))
     r = run(sy, motor, throttle, run_s=run_s, perm=perm, swap=swap, rpm_max=rpm_max)
-    log.info("   t    газ   pwm  об/мин    iq,А   id,А  звено,А Холл err")
+    log.info(_("   t    thr   pwm     rpm    iq,A   id,A   link,A Hall err"))
     for s in r.samples:
         log.info(f"  {s.t:4.2f} {s.thr:5d} {s.pwm:5d} {s.rpm:7d} {s.iq:7.2f} {s.id:6.2f} {s.dc:7.2f}  "
                  f"{s.hall:03b}  {s.err}")
-    log.info(f"Итог: {_fmt(r)}")
+    log.info(_("Result: {text}").format(text=_fmt(r)))
     return 0 if r.verdict == "spinning" else 1
 
 
@@ -261,46 +263,47 @@ def _score(r: Result) -> float:
 
 def search(chip: Chip, throttle: int, run_s: float, motor: str, swaps=(0, 1), rpm_max: int = 60,
            save: bool = False) -> int:
-    """Перебор для одного мотора: привязки разъёмов (2 или заданная) × 6 порядков Холлов."""
+    """Search for one motor: connector assignments (2 or the given one) × 6 hall orders."""
     sy = _check_fw(chip)
     side, _mask, name = MOTORS[motor]
     run_s = min(run_s, MAX_RUN_S)
     n = 6 * len(swaps)
-    log.info(f"Мотор {name}: перебор {len(swaps)} привязк(и) разъёмов × 6 порядков Холлов = {n} импульсов\n"
-             f"до {run_s:.1f} с, газ {throttle}; неверные варианты обрываются автостопом.\n"
-             f"Ctrl+C — стоп (газ обнулится сам через 0.3 с).\n")
+    log.info(_("{motor}: trying {k} connector assignment(s) × 6 hall orders = {n} pulses\n"
+               "up to {t:.1f} s, throttle {thr}; wrong variants are cut short by the autostop.\n"
+               "Ctrl+C stops (the throttle is zeroed by itself in 0.3 s).\n").format(
+        motor=_(name), k=len(swaps), n=n, t=run_s, thr=throttle))
     res = {}
     for swap in swaps:
         for p in range(6):
             r = run(sy, motor, throttle, run_s=run_s, perm=(p, p), swap=swap, rpm_max=rpm_max)
             res[(swap, p)] = r
-            log.info(f"  разъёмы {'переставл.' if swap else 'как есть '} {PERMS[p]}: {_fmt(r)}")
+            log.info(f"  {_('swapped  ') if swap else _('as is    ')} {PERMS[p]}: {_fmt(r)}")
     ranked = sorted(res, key=lambda k: -_score(res[k]))
     best = ranked[0]
     if _score(res[best]) <= 0:
         held = [k for k in res if res[k].verdict == "held"]
-        log.info("\nНи один вариант не дал ровного вращения.")
+        log.info(_("\nNo variant gave smooth rotation."))
         if held:
-            log.info("  Есть варианты «удерживается»: возможно, колесо держат или оно упирается — освободите его.")
+            log.info(_("  Some variants are \"held\": the wheel may be held or touching something — free it."))
         if all(res[k].verdict == "no_current" for k in res):
-            log.info("  Тока нет ни в одном варианте: проверьте фазы мотора и ЛБП (ограничение тока >= 2 А),\n"
-                     "  попробуйте газ побольше (--throttle 100).")
+            log.info(_("  No current in any variant: check the motor phases and the PSU (current limit >= 2 A),\n"
+                       "  try more throttle (--throttle 100)."))
         return 1
     swap, p = best
     perm = [0, 0]
     perm[side] = p
-    log.info(f"\nЛучший вариант для мотора {name}: разъёмы {'ПЕРЕСТАВЛЕНЫ' if swap else 'как в прошивке'}, "
-             f"порядок {PERMS[p]}.\nПовтор: hoverflash.py spin --motor {motor} --perm {perm[0]} {perm[1]}"
-             + (" --swap" if swap else ""))
+    log.info(_("\nBest variant for {motor}: {conn}, order {perm}.\nRepeat: {cmd}").format(
+        motor=_(name), conn=_("connectors SWAPPED") if swap else _("connectors as in the firmware"), perm=PERMS[p],
+        cmd=f"hoverflash.py spin --motor {motor} --perm {perm[0]} {perm[1]}" + (" --swap" if swap else "")))
     second = [k for k in ranked[1:] if _score(res[k]) > 0.7 * _score(res[best])]
     if save and not second:
         from .boardcmd import save_hall_search
         save_hall_search(chip, side, p, bool(swap))
     elif save:
-        log.info("  Не сохраняю: есть близкий второй вариант — проверьте оба через spin и запишите вручную\n"
-                 "  (hoverflash.py board set ПЛАТА hall_left=... / hall_right=...).")
+        log.info(_("  Not saving: there is a close second variant — check both with spin and store it by hand\n"
+                   "  (hoverflash.py board set BOARD hall_left=... / hall_right=...)."))
     if second:
         k = second[0]
-        log.info(f"  Близкий второй вариант: {PERMS[k[1]]}{' (разъёмы переставлены)' if k[0] else ''} — "
-                 f"проверьте оба через spin, оставьте тот, где меньше ток.")
+        log.info(_("  Close second variant: {perm}{swapped} — check both with spin, keep the one with less current.").format(
+            perm=PERMS[k[1]], swapped=_(" (connectors swapped)") if k[0] else ""))
     return 0

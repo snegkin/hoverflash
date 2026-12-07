@@ -1,4 +1,4 @@
-"""hoverflash: инструменты прошивки и диагностики плат гироскутеров."""
+"""hoverflash: flashing and diagnostics tools for hoverboard mainboards."""
 
 from pathlib import Path
 

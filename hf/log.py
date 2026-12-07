@@ -1,4 +1,4 @@
-"""Журнал сессии: всё, что видит пользователь, плюс полные логи openocd — в файл logs/."""
+"""Session log: everything the user sees plus full openocd output goes to a file in logs/."""
 
 import logging
 import sys
@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from . import LOG_DIR
+from .i18n import _
 
 _log = logging.getLogger("hoverflash")
 _logfile: Path | None = None
@@ -37,11 +38,11 @@ def info(msg: str) -> None:
 
 
 def warn(msg: str) -> None:
-    _log.warning("ВНИМАНИЕ: " + msg)
+    _log.warning(_("WARNING: ") + msg)
 
 
 def error(msg: str) -> None:
-    _log.error("ОШИБКА: " + msg)
+    _log.error(_("ERROR: ") + msg)
 
 
 def debug(msg: str) -> None:

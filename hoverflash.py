@@ -1,141 +1,180 @@
 #!/usr/bin/env python3
-"""hoverflash — прошивка и диагностика плат гироскутеров (STM32F103 / GD32F103 / AT32F403)
-через ST-Link + OpenOCD.
-
-Команды:
-  probe            определить МК, защиту, размер флеш-памяти, UID
-  identify         определить разводку платы (BOARD_VARIANT) по настройке выводов работающей
-                   прошивки — только чтение, работает и с заводской защищённой прошивкой
-  backup           сохранить флеш-память (два чтения со сверкой)
-  unlock           снять защиту от чтения (СТИРАЕТ ПРОШИВКУ, только STM32/GD32)
-  flash FILE.bin   записать прошивку (перед этим резервная копия, после — сверка)
-  verify FILE.bin  сравнить флеш-память с файлом
-  profiles         список профилей сборки (варианты ручек) и плат
-  build PROFILE    собрать прошивку FOC: --board stm32|gd32|gd32b|at32|alt1, --cells, --imax, --nmax, --mode,
-                   --set ИМЯ=ЗНАЧ, --unset ИМЯ  (результат в firmware/)
-  doctor           проверить окружение: openocd, компилятор, ST-Link и версию его прошивки
-  test             автотест работающей прошивки FOC (цикл, прерывания, питание, батарея,
-                   датчики тока и Холла, ручки) с разбором ошибок
-  monitor          показывать состояние прошивки FOC на лету (--time, --interval)
-  spin             СТЕНД (прошивка профиля bench): импульс газа <=1 с на малых оборотах,
-                   --throttle N (<=100), --perm L R (порядок Холлов 0-5), --swap; --search — перебор
-  board list|show|new|set|header [ИМЯ] [ключ=значение ...]
-                   описания плат boards/<имя>.toml: выводы, Холлы, особенности, батарея, направление;
-                   new ИМЯ --from at32 — новая плата на основе известной
-  calibrate-battery --volts V   записать калибровку батареи (АЦП у работающей FOC при напряжении V)
-  explain [LOG]    разобрать журнал из logs/ (по умолчанию — последний с ошибкой)
-
-Каждый запуск пишет журнал в logs/ (включая полный вывод openocd).
-При ошибках выводятся вероятные причины и что делать.
-"""
+"""hoverflash — flashing and diagnostics of hoverboard mainboards (STM32F103 / GD32F103 / AT32F403)
+via ST-Link + OpenOCD."""
 
 import argparse
 import sys
 from pathlib import Path
 
-from hf import BACKUP_DIR, bench, boardcmd, build as buildmod, chip as chipmod, diag, identify, log, ocd
-from hf.profiles import PROFILES
-from hf import boards as boardsmod
+from hf import BACKUP_DIR, config, i18n
+from hf.i18n import N_, _
+
+DESCRIPTION = N_("""\
+hoverflash — flashing and diagnostics of hoverboard mainboards (STM32F103 / GD32F103 / AT32F403)
+via ST-Link + OpenOCD.
+
+Commands:
+  probe            detect the MCU, read protection, flash size, UID
+  identify         detect the board pinout from the pin setup of the running firmware —
+                   read-only, works with protected stock firmware too
+  backup           save the flash (read twice and compared)
+  unlock           remove read protection (ERASES THE FIRMWARE, STM32/GD32 only)
+  flash FILE.bin   write firmware (backup before, verify after)
+  verify FILE.bin  compare the flash with a file
+  profiles         list build profiles (handle setups) and boards
+  build PROFILE    build FOC firmware: --board NAME, --cells, --imax, --nmax, --mode,
+                   --set NAME=VALUE, --unset NAME  (output in firmware/)
+  doctor           check the environment: openocd, compiler, ST-Link and its firmware version
+  test             self-test of running FOC firmware (loop, interrupts, power, battery,
+                   current and hall sensors, handles) with error analysis
+  monitor          live FOC firmware state (--time, --interval)
+  spin             BENCH (bench profile firmware): throttle pulse <=1 s at low speed,
+                   --throttle N (<=100), --perm L R (hall order 0-5), --swap; --search tries all
+  board list|show|new|set|header [NAME] [key=value ...]
+                   board descriptions boards/<name>.toml: pins, halls, quirks, battery, direction;
+                   new NAME --from at32 — a new board based on a known one
+  calibrate-battery --volts V   store the battery calibration (ADC of running FOC at voltage V)
+  config [KEY VALUE]            show or change settings (lang, foc_dir, wait)
+  explain [LOG]    analyse a log from logs/ (default: the latest one with an error)
+
+Every run writes a log to logs/ (including the full openocd output).
+On errors the likely causes and what to do are printed.
+Settings: {config}
+""")
 
 
 def existing_file(s: str) -> Path:
     p = Path(s).expanduser().resolve()
     if not p.is_file():
-        raise argparse.ArgumentTypeError(f"файл не найден: {p}")
+        raise argparse.ArgumentTypeError(_("file not found: {path}").format(path=p))
     return p
 
 
 def explain_log(path: Path | None) -> int:
-    from hf import LOG_DIR
+    from hf import LOG_DIR, log
     from hf.errors import explain
     if path is None:
         cands = [p for p in sorted(LOG_DIR.glob("*.log"), reverse=True)
                  if "_explain" not in p.name and " ERROR " in p.read_text(errors="replace")]
         if not cands:
-            log.info("В logs/ нет журналов с ошибками.")
+            log.info(_("No logs with errors in logs/."))
             return 0
         path = cands[0]
     text = path.read_text(errors="replace")
-    log.info(f"Журнал: {path}")
+    log.info(_("Log: {path}").format(path=path))
     for line in text.splitlines():
         if " ERROR " in line:
             log.info("  " + line.split(" ERROR ", 1)[1].strip())
     hints = explain(text)
     if not hints:
-        log.info("Известных проблем в журнале не найдено.")
+        log.info(_("No known problems found in the log."))
     for what, fix in hints:
         log.info(f"  • {what}\n    → {fix}")
     return 0
 
 
-def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--wait", type=float, default=60, metavar="SEC",
-                    help="сколько секунд ждать включения платы (по умолчанию 60)")
-    ap.add_argument("--backup-dir", type=Path, default=BACKUP_DIR, help="папка резервных копий")
-    ap.add_argument("-v", "--verbose", action="store_true", help="показывать вывод openocd")
+def build_parser(cfg: dict) -> argparse.ArgumentParser:
+    from hf import build as buildmod
+    from hf.profiles import PROFILES
+    ap = argparse.ArgumentParser(description=_(DESCRIPTION).format(config=config.path()),
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--lang", choices=i18n.LANGS, help=_("interface language (default: from settings, else en)"))
+    ap.add_argument("--wait", type=float, default=cfg.get("wait", 60), metavar="SEC",
+                    help=_("seconds to wait for the board to power on (default 60)"))
+    ap.add_argument("--backup-dir", type=Path, default=BACKUP_DIR, help=_("backup folder"))
+    ap.add_argument("-v", "--verbose", action="store_true", help=_("show openocd output"))
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("probe", help="определить МК и состояние защиты")
-    sub.add_parser("identify", help="определить разводку платы по работающей прошивке")
-    b = sub.add_parser("backup", help="сохранить флеш-память")
+    sub.add_parser("probe", help=_("detect the MCU and read protection"))
+    sub.add_parser("identify", help=_("detect the board pinout from the running firmware"))
+    b = sub.add_parser("backup", help=_("save the flash"))
     b.add_argument("-o", "--output", type=Path)
-    u = sub.add_parser("unlock", help="снять защиту (стирает флеш)")
-    u.add_argument("-y", "--yes", action="store_true", help="не спрашивать подтверждение")
-    u.add_argument("--flash", type=existing_file, metavar="ФАЙЛ",
-                   help="после снятия защиты дождаться перезапуска питания и сразу записать прошивку")
-    f = sub.add_parser("flash", help="записать прошивку")
+    u = sub.add_parser("unlock", help=_("remove read protection (erases the flash)"))
+    u.add_argument("-y", "--yes", action="store_true", help=_("do not ask for confirmation"))
+    u.add_argument("--flash", type=existing_file, metavar=_("FILE"),
+                   help=_("after unlocking wait for a power cycle and write this firmware right away"))
+    f = sub.add_parser("flash", help=_("write firmware"))
     f.add_argument("file", type=existing_file)
-    f.add_argument("-y", "--yes", action="store_true", help="не спрашивать подтверждение")
-    f.add_argument("--no-backup", action="store_true", help="не делать резервную копию перед записью")
-    v = sub.add_parser("verify", help="сравнить флеш с файлом")
+    f.add_argument("-y", "--yes", action="store_true", help=_("do not ask for confirmation"))
+    f.add_argument("--no-backup", action="store_true", help=_("no backup before writing"))
+    v = sub.add_parser("verify", help=_("compare the flash with a file"))
     v.add_argument("file", type=existing_file)
-    sub.add_parser("profiles", help="список профилей сборки и плат")
-    bd = sub.add_parser("build", help="собрать прошивку FOC по профилю")
+    sub.add_parser("profiles", help=_("list build profiles and boards"))
+    bd = sub.add_parser("build", help=_("build FOC firmware for a profile"))
     bd.add_argument("profile", choices=list(PROFILES))
-    bd.add_argument("--board", required=True, help="плата: имя файла boards/<имя>.toml")
+    bd.add_argument("--board", required=True, help=_("board: name of boards/<name>.toml"))
     bd.add_argument("--legacy-variant", action="store_true",
-                    help="собрать по BOARD_VARIANT вместо файла платы (для сверки)")
-    bd.add_argument("--foc-dir", type=Path, default=buildmod.DEFAULT_FOC_DIR)
-    bd.add_argument("--cells", type=int, help="число банок батареи (10 = 36 В, 12 = 43 В)")
-    bd.add_argument("--imax", type=int, help="макс. ток мотора, А")
-    bd.add_argument("--nmax", type=int, help="макс. обороты, об/мин")
-    bd.add_argument("--mode", choices=["vlt", "trq", "spd"], help="режим: напряжение/момент/скорость")
-    bd.add_argument("--set", action="append", default=[], metavar="ИМЯ=ЗНАЧ", help="произвольный #define")
-    bd.add_argument("--unset", action="append", default=[], metavar="ИМЯ", help="выключить #define")
-    bd.add_argument("--tag", help="суффикс имени файла")
-    sp = sub.add_parser("spin", help="стенд: короткий импульс газа (прошивка профиля bench)")
-    sp.add_argument("--throttle", type=int, default=50, help="газ из 1000, не больше 100 (по умолчанию 50)")
-    sp.add_argument("--time", type=float, default=1.0, help="длительность импульса, не больше 1 с")
+                    help=_("build with BOARD_VARIANT instead of the board file (for comparison)"))
+    bd.add_argument("--foc-dir", type=Path,
+                    default=Path(cfg["foc_dir"]) if "foc_dir" in cfg else buildmod.DEFAULT_FOC_DIR,
+                    help=_("FOC sources (default: the foc/ submodule)"))
+    bd.add_argument("--cells", type=int, help=_("battery cells (10 = 36 V, 12 = 43 V)"))
+    bd.add_argument("--imax", type=int, help=_("max motor current, A"))
+    bd.add_argument("--nmax", type=int, help=_("max speed, rpm"))
+    bd.add_argument("--mode", choices=["vlt", "trq", "spd"], help=_("control mode: voltage/torque/speed"))
+    bd.add_argument("--set", action="append", default=[], metavar=_("NAME=VALUE"), help=_("any #define"))
+    bd.add_argument("--unset", action="append", default=[], metavar=_("NAME"), help=_("disable a #define"))
+    bd.add_argument("--tag", help=_("file name suffix"))
+    sp = sub.add_parser("spin", help=_("bench: short throttle pulse (bench profile firmware)"))
+    sp.add_argument("--throttle", type=int, default=50, help=_("throttle out of 1000, at most 100 (default 50)"))
+    sp.add_argument("--time", type=float, default=1.0, help=_("pulse length, at most 1 s"))
     sp.add_argument("--perm", type=int, nargs=2, default=[0, 0], metavar=("L", "R"),
-                    help="порядок Холлов левого/правого: 0..5 = UVW UWV VUW VWU WUV WVU")
-    sp.add_argument("--swap", action="store_true", help="переставить разъёмы Холлов между моторами (с --search: перебирать только этот случай)")
-    sp.add_argument("--search", action="store_true", help="перебрать все порядки и привязки (12 импульсов)")
-    sp.add_argument("--motor", choices=["L", "R"], required=True, help="какой мотор крутить: L или R")
+                    help=_("hall order of left/right motor: 0..5 = UVW UWV VUW VWU WUV WVU"))
+    sp.add_argument("--swap", action="store_true",
+                    help=_("swap hall connectors between motors (with --search: try only this case)"))
+    sp.add_argument("--search", action="store_true", help=_("try all orders and assignments (12 pulses)"))
+    sp.add_argument("--motor", choices=["L", "R"], required=True, help=_("which motor to spin: L or R"))
     sp.add_argument("--save", action="store_true",
-                    help="с --search: записать найденный порядок Холлов в файл платы")
-    sp.add_argument("--rpm-max", type=int, default=60, help="автостоп выше этих оборотов (по умолчанию 60)")
-    bo = sub.add_parser("board", help="описания плат (boards/*.toml)")
+                    help=_("with --search: store the found hall order in the board file"))
+    sp.add_argument("--rpm-max", type=int, default=60, help=_("autostop above this speed (default 60)"))
+    bo = sub.add_parser("board", help=_("board descriptions (boards/*.toml)"))
     bo.add_argument("action", choices=["list", "show", "new", "set", "header"])
     bo.add_argument("name", nargs="?")
-    bo.add_argument("kv", nargs="*", metavar="ключ=значение")
-    bo.add_argument("--from", dest="base", help="для new: исходная плата (по умолчанию stm32)")
-    cb = sub.add_parser("calibrate-battery", help="калибровка напряжения батареи в файл платы")
-    cb.add_argument("--volts", type=float, required=True, help="реальное напряжение сейчас (по ЛБП/мультиметру), В")
-    sub.add_parser("doctor", help="проверить окружение и ST-Link")
-    ex = sub.add_parser("explain", help="разобрать журнал")
+    bo.add_argument("kv", nargs="*", metavar=_("key=value"))
+    bo.add_argument("--from", dest="base", help=_("for new: the board to start from (default stm32)"))
+    cb = sub.add_parser("calibrate-battery", help=_("battery voltage calibration into the board file"))
+    cb.add_argument("--volts", type=float, required=True, help=_("actual voltage now (PSU/multimeter), V"))
+    co = sub.add_parser("config", help=_("show or change settings"))
+    co.add_argument("key", nargs="?", choices=list(config.KEYS))
+    co.add_argument("value", nargs="?")
+    sub.add_parser("doctor", help=_("check the environment and ST-Link"))
+    ex = sub.add_parser("explain", help=_("analyse a log"))
     ex.add_argument("logfile", nargs="?", type=existing_file)
-    t = sub.add_parser("test", help="автотест работающей прошивки FOC")
-    t.add_argument("--elf", type=existing_file, help="ELF прошивки (по умолчанию — последняя прошитая в эту плату)")
-    m = sub.add_parser("monitor", help="состояние прошивки FOC на лету")
+    t = sub.add_parser("test", help=_("self-test of running FOC firmware"))
+    t.add_argument("--elf", type=existing_file,
+                   help=_("firmware ELF (default: the last one flashed into this board)"))
+    m = sub.add_parser("monitor", help=_("live FOC firmware state"))
     m.add_argument("--elf", type=existing_file)
-    m.add_argument("--time", type=float, default=3600, help="длительность, с")
-    m.add_argument("--interval", type=float, default=0.3, help="пауза между опросами, с")
+    m.add_argument("--time", type=float, default=3600, help=_("duration, s"))
+    m.add_argument("--interval", type=float, default=0.3, help=_("pause between reads, s"))
     return ap
 
 
+def _pre_lang(argv: list[str], cfg: dict) -> str:
+    for i, a in enumerate(argv):
+        if a == "--lang" and i + 1 < len(argv):
+            return argv[i + 1]
+        if a.startswith("--lang="):
+            return a.split("=", 1)[1]
+    return cfg.get("lang", "en")
+
+
 def main() -> int:
-    args = build_parser().parse_args()
+    cfg = config.load()
+    i18n.setup(_pre_lang(sys.argv[1:], cfg))
+    # imported after the language is set: some modules build translated tables at import time
+    from hf import bench, boardcmd, boards as boardsmod, build as buildmod, chip as chipmod, diag, identify, log, ocd
+
+    args = build_parser(cfg).parse_args()
     log.setup(args.cmd, args.verbose)
+    if args.cmd == "config":
+        if args.key and args.value is not None:
+            log.info(_("Saved: {path}").format(path=config.save(args.key, args.value)))
+            return 0
+        log.info(_("Settings file: {path}").format(path=config.path()))
+        cur = config.load()
+        for k in config.KEYS:
+            log.info(f"  {k:8} = {cur.get(k, '—')}")
+        return 0
     if args.cmd == "profiles":
         log.info(buildmod.list_profiles())
         return 0
@@ -143,7 +182,7 @@ def main() -> int:
         extra = buildmod.parse_quick(args)
         for kv in args.set:
             if "=" not in kv:
-                log.error(f"--set ожидает ИМЯ=ЗНАЧ, получено {kv!r}")
+                log.error(_("--set expects NAME=VALUE, got {value!r}").format(value=kv))
                 return 1
             k, v = kv.split("=", 1)
             extra[k.strip()] = v.strip()
@@ -177,7 +216,7 @@ def main() -> int:
                 chip = chipmod.wait_power_cycle()
                 log.info(chip.describe() + "\n")
                 if chip.rdp:
-                    log.error("защита всё ещё включена после перезапуска питания")
+                    log.error(_("read protection is still on after the power cycle"))
                     return 1
                 chipmod.flash(chip, args.flash, assume_yes=True, make_backup=False, backup_dir=args.backup_dir)
                 diag.record_flash(chip, args.flash)
@@ -189,8 +228,8 @@ def main() -> int:
             if not chipmod.verify(args.file):
                 return 1
             if args.file.with_suffix(".elf").exists():
-                diag.record_flash(chip, args.file)     # совпало — запомнить, что прошито в эту плату
-                log.info("Записано в журнал прошитых плат (test/monitor найдут ELF).")
+                diag.record_flash(chip, args.file)     # matches: remember what this board runs
+                log.info(_("Recorded in the flashed boards list (test/monitor will find the ELF)."))
         elif args.cmd == "test":
             return diag.print_tests(diag.run_tests(chip, args.elf))
         elif args.cmd == "spin":
@@ -213,7 +252,7 @@ def main() -> int:
             return 1
         raise
     except KeyboardInterrupt:
-        log.error("прервано пользователем")
+        log.error(_("interrupted by the user"))
         return 130
 
 

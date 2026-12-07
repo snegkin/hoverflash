@@ -1,4 +1,4 @@
-"""Запуск openocd с генерируемым Tcl-скриптом и разбор результата."""
+"""Run openocd with a generated Tcl script and parse the result."""
 
 import os
 import re
@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import log
 from .errors import explain
+from .i18n import _
 
 OPENOCD_BASE = ["-f", "interface/stlink.cfg", "-c", "set CPUTAPID 0", "-f", "target/stm32f1x.cfg"]
 
@@ -71,7 +72,7 @@ _last_log = ""
 
 
 def run(tcl_body: str, speed_khz: int = 1000, timeout: int = 240, helpers: bool = True) -> dict:
-    """Выполнить Tcl в openocd. Строки '@@KEY=VALUE' возвращаются словарём."""
+    """Run Tcl in openocd. Lines '@@KEY=VALUE' are returned as a dict."""
     global _last_log
     script = f"adapter speed {speed_khz}\ninit\n{TCL_HELPERS if helpers else ''}\n{tcl_body}\nexit\n"
     with tempfile.NamedTemporaryFile("w", suffix=".tcl", delete=False) as f:
@@ -82,10 +83,10 @@ def run(tcl_body: str, speed_khz: int = 1000, timeout: int = 240, helpers: bool 
         proc = subprocess.run(["openocd", *OPENOCD_BASE, "-f", path],
                               capture_output=True, text=True, timeout=timeout)
     except FileNotFoundError:
-        raise OpenOCDError("openocd не найден. Установите: sudo apt install openocd")
+        raise OpenOCDError(_("openocd not found. Install: sudo apt install openocd"))
     except subprocess.TimeoutExpired as e:
         txt = (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
-        raise OpenOCDError("openocd не ответил вовремя", txt)
+        raise OpenOCDError(_("openocd did not answer in time"), txt)
     finally:
         os.unlink(path)
     text = proc.stdout + proc.stderr
@@ -102,23 +103,23 @@ def run(tcl_body: str, speed_khz: int = 1000, timeout: int = 240, helpers: bool 
         out.setdefault("_STLINK", m.group(1))
 
     if re.search(r"Could not open USB device|access error|LIBUSB_ERROR", text):
-        raise OpenOCDError("нет доступа к ST-Link", text)
+        raise OpenOCDError(_("no access to the ST-Link"), text)
     if re.search(r"open failed|no device found", text) and "STLINK" not in text:
-        raise OpenOCDError("ST-Link не найден", text)
+        raise OpenOCDError(_("ST-Link not found"), text)
     if "init mode failed" in text or "unable to connect to the target" in text:
-        raise BoardNotFound("плата не отвечает по SWD", text)
+        raise BoardNotFound(_("the board does not answer over SWD"), text)
     if "ERROR" in out:
         raise OpenOCDError(out["ERROR"], text)
     if proc.returncode != 0 and not out:
-        raise OpenOCDError(f"openocd завершился с кодом {proc.returncode}", text)
+        raise OpenOCDError(_("openocd exited with code {code}").format(code=proc.returncode), text)
     return out
 
 
 def report(e: OpenOCDError) -> None:
-    """Вывести ошибку и подсказки по логу."""
+    """Print the error and hints from the log."""
     log.error(str(e))
     for what, fix in e.hints():
         log.info(f"  • {what}\n    → {fix}")
     lf = log.logfile()
     if lf:
-        log.info(f"Полный лог: {lf}")
+        log.info(_("Full log: {path}").format(path=lf))

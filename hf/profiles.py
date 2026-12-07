@@ -1,50 +1,53 @@
-"""Профили сборки прошивки FOC под разные варианты управления.
+"""FOC build profiles for different control setups.
 
-Каждый профиль: вариант FOC + правки config.h.
-  set   — {ИМЯ: значение}: строки '#define ИМЯ ...' (в т.ч. закомментированные) заменяются на
-          '#define ИМЯ значение'; значение "" — просто включить флаг.
-  unset — [ИМЯ, ...]: все '#define ИМЯ' закомментировать.
+Each profile: FOC variant + config.h edits.
+  set   — {NAME: value}: lines '#define NAME ...' (commented out too) become
+          '#define NAME value'; value "" just enables the flag.
+  unset — [NAME, ...]: comment out every '#define NAME'.
+title/wiring are translated when shown (N_ marks them for the catalog).
 """
+
+from .i18n import N_
 
 PROFILES = {
     "hovercar": {
         "variant": "VARIANT_HOVERCAR",
-        "title": "Газ + тормоз (Холл), задний ход двойным нажатием тормоза, торможение при отпускании газа",
-        "wiring": "Левый кабель гироплаты: тормоз → PA2 (вход 1), газ → PA3 (вход 2), питание ручек 3.3 В (НЕ 15 В!).",
+        "title": N_("Throttle + brake (hall), reverse by double brake press, braking when the throttle is released"),
+        "wiring": N_("Left sideboard cable: brake → PA2 (input 1), throttle → PA3 (input 2), handles powered from 3.3 V (NOT 15 V!)."),
         "set": {},
         "unset": ["SIDEBOARD_SERIAL_USART3", "FEEDBACK_SERIAL_USART3", "DUAL_INPUTS"],
     },
     "hovercar-ebrake": {
         "variant": "VARIANT_HOVERCAR",
-        "title": "Как hovercar, но режим по моменту + настраиваемый электротормоз при отпускании газа",
-        "wiring": "Как hovercar.",
+        "title": N_("Like hovercar, but torque mode + adjustable electric brake when the throttle is released"),
+        "wiring": N_("Same as hovercar."),
         "set": {"CTRL_MOD_REQ": "TRQ_MODE", "ELECTRIC_BRAKE_ENABLE": "",
                 "ELECTRIC_BRAKE_MAX": "100", "ELECTRIC_BRAKE_THRES": "120"},
         "unset": ["SIDEBOARD_SERIAL_USART3", "FEEDBACK_SERIAL_USART3", "DUAL_INPUTS"],
     },
     "bench": {
         "variant": "VARIANT_HOVERCAR",
-        "title": "СТЕНД: газ и порядок Холлов задаются командой spin через отладчик, ручки игнорируются. "
-                 "Не для езды",
-        "wiring": "Ручки не нужны. Колёса в воздухе, ЛБП с ограничением тока 1-2 А.",
+        "title": N_("BENCH: throttle and hall order are set by the spin command via the debugger, handles are ignored. "
+                   "Not for riding"),
+        "wiring": N_("No handles needed. Wheels in the air, bench PSU with a 1-2 A current limit."),
         "set": {"BENCH_CMD": "", "I_MOT_MAX": "3"},
         "unset": ["SIDEBOARD_SERIAL_USART3", "FEEDBACK_SERIAL_USART3", "DUAL_INPUTS"],
     },
     "throttle-only": {
         "variant": "VARIANT_ADC",
-        "title": "Одна ручка газа (Холл/потенциометр), только вперёд, торможение при отпускании",
-        "wiring": "Левый кабель гироплаты: газ → PA3 (вход 2), питание ручки 3.3 В (НЕ 15 В!). Вход 1 отключён.",
+        "title": N_("Single throttle (hall/potentiometer), forward only, braking on release"),
+        "wiring": N_("Left sideboard cable: throttle → PA3 (input 2), handle powered from 3.3 V (NOT 15 V!). Input 1 unused."),
         "set": {"PRI_INPUT1": "0, 0, 0, 4095, 0"},
         "unset": [],
     },
 }
 
-# Быстрые опции командной строки -> define
+# Quick command line options -> define
 QUICK = {
-    "cells": ("BAT_CELLS", int),          # число банок батареи (10S = 36 В)
-    "imax": ("I_MOT_MAX", int),           # ток мотора, А
-    "nmax": ("N_MOT_MAX", int),           # обороты, об/мин
+    "cells": ("BAT_CELLS", int),          # battery cells (10S = 36 V)
+    "imax": ("I_MOT_MAX", int),           # motor current, A
+    "nmax": ("N_MOT_MAX", int),           # speed, rpm
     "mode": ("CTRL_MOD_REQ", {"vlt": "VLT_MODE", "trq": "TRQ_MODE", "spd": "SPD_MODE"}),
 }
 
-# Платы описаны в boards/*.toml (hf/boards.py).
+# Boards are described in boards/*.toml (hf/boards.py).

@@ -1,4 +1,4 @@
-"""Определение МК, резервная копия, снятие защиты, запись и сверка флеш-памяти."""
+"""MCU detection, backup, read protection removal, flash write and verification."""
 
 import hashlib
 import tempfile
@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import log, ocd
+from .i18n import _
 
 FLASH_BASE = 0x08000000
 
@@ -23,28 +24,30 @@ class Chip:
     core: str
     dbgmcu: int
     flash_kb: int | None
-    rdp: bool | None     # True = защита от чтения включена
+    rdp: bool | None     # True = read protection is on
     uid: str | None
     vendor: str
     stlink: str | None
 
     @property
     def board_variant(self) -> int:
-        """BOARD_VARIANT прошивки FOC для известных нам плат."""
+        """FOC BOARD_VARIANT for the boards we know."""
         return 2 if self.family == "at32f403" else 0
 
     def describe(self) -> str:
-        fl = f"{self.flash_kb} КБ" if self.flash_kb else "не определён"
-        rdp = {True: "ВКЛЮЧЕНА", False: "выключена", None: "неизвестно"}[self.rdp]
-        return (f"ST-Link:     {self.stlink or '?'}\n"
-                f"МК:          {self.name}\n"
-                f"Ядро:        {self.core}\n"
-                f"Производ.:   {self.vendor} (по ROM-таблице отладки)\n"
-                f"DBGMCU ID:   0x{self.dbgmcu:08x}\n"
-                f"Флеш:        {fl}\n"
-                f"Защита чт.:  {rdp}\n"
-                f"UID:         {self.uid or '—'}\n"
-                f"FOC вариант: BOARD_VARIANT={self.board_variant}")
+        fl = _("{kb} KB").format(kb=self.flash_kb) if self.flash_kb else _("unknown")
+        rdp = {True: _("ON"), False: _("off"), None: _("unknown")}[self.rdp]
+        return _("ST-Link:     {stlink}\n"
+                 "MCU:         {name}\n"
+                 "Core:        {core}\n"
+                 "Vendor:      {vendor} (from the debug ROM table)\n"
+                 "DBGMCU ID:   0x{dbgmcu:08x}\n"
+                 "Flash:       {flash}\n"
+                 "Read prot.:  {rdp}\n"
+                 "UID:         {uid}\n"
+                 "FOC variant: BOARD_VARIANT={variant}").format(
+            stlink=self.stlink or "?", name=self.name, core=self.core, vendor=self.vendor, dbgmcu=self.dbgmcu,
+            flash=fl, rdp=rdp, uid=self.uid or "—", variant=self.board_variant)
 
 
 def probe() -> Chip:
@@ -67,13 +70,13 @@ try32 PID2 0xE00FFFE8
 
     cpuid = val("CPUID")
     if cpuid is None:
-        raise ocd.OpenOCDError("не удалось прочитать регистры ядра", ocd.last_log())
+        raise ocd.OpenOCDError(_("could not read the core registers"), ocd.last_log())
     part = (cpuid >> 4) & 0xFFF
     core = {0xC23: "Cortex-M3", 0xC24: "Cortex-M4", 0xC20: "Cortex-M0"}.get(part, f"part 0x{part:03x}")
     dbg = val("DBGMCU") or 0
 
     pid1, pid2, pid4 = val("PID1"), val("PID2"), val("PID4")
-    vendor = "неизвестно"
+    vendor = _("unknown")
     if None not in (pid1, pid2, pid4):
         jep = ((pid1 >> 4) & 0xF) | ((pid2 & 0x7) << 4)
         cont = pid4 & 0xF
@@ -94,11 +97,11 @@ try32 PID2 0xE00FFFE8
         if vendor == "GigaDevice":
             family, name = "gd32f1", f"GD32F103 ({dens})"
         else:
-            family, name = "stm32f1", f"STM32F103 ({dens}) или совместимый"
+            family, name = "stm32f1", _("STM32F103 ({density}) or compatible").format(density=dens)
     else:
-        family, name = "unknown", "неизвестный МК"
+        family, name = "unknown", _("unknown MCU")
     if rdp and flash_kb is None and family in ("stm32f1", "gd32f1") and (dbg & 0xFFF) == 0x414:
-        flash_kb = 256  # при защите размер не читается; платы гироскутеров — RCT6, 256 КБ
+        flash_kb = 256  # not readable under protection; hoverboard boards use RCT6, 256 KB
     return Chip(family, name, core, dbg, flash_kb, rdp, uid, vendor, r.get("_STLINK"))
 
 
@@ -112,7 +115,7 @@ def probe_wait(wait_s: float) -> Chip:
             if time.time() >= deadline:
                 raise
             if not announced:
-                log.info(f"Жду плату (до {int(wait_s)} с): включите её коротким нажатием кнопки...")
+                log.info(_("Waiting for the board (up to {sec} s): power it on with a short button press...").format(sec=int(wait_s)))
                 announced = True
             time.sleep(0.5)
 
@@ -128,34 +131,34 @@ def sha256(path: Path) -> str:
 
 def backup(chip: Chip, out: Path | None, backup_dir: Path) -> Path:
     if chip.rdp:
-        raise SystemExit("Защита от чтения включена — прочитать прошивку невозможно.")
+        raise SystemExit(_("Read protection is on — the firmware cannot be read."))
     if not chip.flash_kb:
-        raise SystemExit("Размер флеш-памяти не определён.")
+        raise SystemExit(_("Flash size unknown."))
     size = chip.flash_kb * 1024
     prefix = f"{chip.family}_{chip.uid or 'nouid'}_"
     if out is None:
         out = backup_dir / f"{prefix}{time.strftime('%Y%m%d-%H%M%S')}.bin"
     if out.exists():
-        raise SystemExit(f"Файл уже существует: {out}")
+        raise SystemExit(_("File already exists: {path}").format(path=out))
     with tempfile.TemporaryDirectory() as td:
         a, b = Path(td) / "a.bin", Path(td) / "b.bin"
-        log.info(f"Читаю флеш ({chip.flash_kb} КБ), первый проход...")
+        log.info(_("Reading the flash ({kb} KB), first pass...").format(kb=chip.flash_kb))
         dump(a, size)
-        log.info("Второй проход...")
+        log.info(_("Second pass..."))
         dump(b, size)
         data = a.read_bytes()
         if data != b.read_bytes():
-            raise SystemExit("Два чтения не совпали — проблемы со связью, резервная копия не сохранена.")
-        # такая же копия этой платы уже есть — не плодим дубликаты
+            raise SystemExit(_("The two reads differ — connection problems, backup not saved."))
+        # the same copy of this board already exists — no duplicates
         digest = hashlib.sha256(data).hexdigest()
         for old in sorted(backup_dir.glob(f"{prefix}*.bin")) if backup_dir.exists() else []:
             if sha256(old) == digest:
-                log.info(f"Такая резервная копия уже есть: {old}")
+                log.info(_("This backup already exists: {path}").format(path=old))
                 return old
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(data)
     used = len(out.read_bytes().rstrip(b"\xff"))
-    log.info(f"Сохранено: {out}\n  sha256 {sha256(out)}\n  последний непустой байт на ~{used // 1024} КБ")
+    log.info(_("Saved: {path}\n  sha256 {sha}\n  last non-empty byte at ~{kb} KB").format(path=out, sha=sha256(out), kb=used // 1024))
     return out
 
 
@@ -166,10 +169,10 @@ def verify(fw: Path) -> bool:
         dump(rb, len(data))
         got = rb.read_bytes()
     if got == data:
-        log.info("Сверка: совпадает")
+        log.info(_("Verify: match"))
         return True
     first = next(i for i in range(len(data)) if got[i] != data[i])
-    log.error(f"Сверка: НЕ СОВПАДАЕТ (первое отличие по адресу 0x{FLASH_BASE + first:08x})")
+    log.error(_("Verify: MISMATCH (first difference at 0x{addr:08x})").format(addr=FLASH_BASE + first))
     return False
 
 
@@ -188,13 +191,13 @@ proc wait_bsy {} {
 halt_quiet
 mww $KEYR 0x45670123
 mww $KEYR 0xCDEF89AB
-if {[r32 $CTRL] & 0x80} { echo "@@ERROR=не удалось разблокировать FPEC"; exit }
+if {[r32 $CTRL] & 0x80} { echo "@@ERROR=could not unlock FPEC"; exit }
 mww $STS 0x34
 mww $CTRL 0x04
 mww $CTRL 0x44
 wait_bsy
 mww $CTRL 0x00
-if {[r32 0x08000000] != 0xffffffff} { echo "@@ERROR=флеш не стёрлась"; exit }
+if {[r32 0x08000000] != 0xffffffff} { echo "@@ERROR=flash not erased"; exit }
 echo "@@ERASED=1"
 mww $STS 0x34
 mww $CTRL 0x01
@@ -202,7 +205,7 @@ load_image FWFILE 0x08000000 bin
 wait_bsy
 set s [r32 $STS]
 mww $CTRL 0x80
-if {$s & 0x14} { echo [format "@@ERROR=ошибка записи, STS=0x%08x" $s]; exit }
+if {$s & 0x14} { echo [format "@@ERROR=write error, STS=0x%08x" $s]; exit }
 echo "@@WRITTEN=1"
 """
 
@@ -219,69 +222,69 @@ def confirm(question: str, assume_yes: bool) -> None:
         return
     ans = input(question + " [y/N] ")
     if ans.strip().lower() not in ("y", "yes", "д", "да"):
-        raise SystemExit("Отменено.")
+        raise SystemExit(_("Cancelled."))
 
 
 def flash(chip: Chip, fw: Path, *, assume_yes: bool, make_backup: bool, backup_dir: Path) -> None:
     data = fw.read_bytes()
     if not data:
-        raise SystemExit("Файл прошивки пустой.")
+        raise SystemExit(_("The firmware file is empty."))
     if chip.flash_kb and len(data) > chip.flash_kb * 1024:
-        raise SystemExit("Прошивка больше флеш-памяти МК.")
+        raise SystemExit(_("The firmware is larger than the MCU flash."))
     if chip.family == "unknown":
-        raise SystemExit("МК не опознан — прошивка отменена.")
+        raise SystemExit(_("MCU not recognised — flashing cancelled."))
     if chip.rdp:
-        raise SystemExit("Включена защита от чтения. Сначала: hoverflash.py unlock --flash ФАЙЛ "
-                         "(сотрёт заводскую прошивку). Если unlock уже был — плату ещё не обесточивали: "
-                         "снятие защиты действует только после полного перезапуска питания.")
+        raise SystemExit(_("Read protection is on. First: hoverflash.py unlock --flash FILE "
+                           "(erases the stock firmware). If unlock was already done, the board has not been "
+                           "power-cycled yet: unlocking takes effect only after a full power cycle."))
     if make_backup:
         backup(chip, None, backup_dir)
-    confirm(f"Записать {fw.name} ({len(data)} байт) в {chip.name}?", assume_yes)
+    confirm(_("Write {file} ({size} bytes) to {mcu}?").format(file=fw.name, size=len(data), mcu=chip.name), assume_yes)
     tcl = (AT32_FLASH_TCL if chip.family == "at32f403" else STM32_FLASH_TCL).replace("FWFILE", ocd.tcl_path(fw))
-    log.info("Стираю и записываю (ядро остановлено, питание удерживается)...")
+    log.info(_("Erasing and writing (core halted, power held)..."))
     r = ocd.run(tcl, timeout=600)
     if r.get("WRITTEN") != "1":
-        raise ocd.OpenOCDError("запись не подтверждена", ocd.last_log())
+        raise ocd.OpenOCDError(_("write not confirmed"), ocd.last_log())
     if not verify(fw):
-        raise SystemExit("Прошивка записана с ошибками! Повторите запись.")
+        raise SystemExit(_("The firmware was written with errors! Write it again."))
     try:
         ocd.run("reset run\necho @@OK=1\n", timeout=30)
     except ocd.OpenOCDError:
         pass
-    log.info("Готово. МК перезапущен: на платах гироскутера сброс отпускает самоподхват питания —\n"
-             "если плата выключилась, включите её коротким нажатием кнопки.")
+    log.info(_("Done. The MCU was restarted: on hoverboard boards a reset releases the power latch —\n"
+               "if the board turned off, power it on with a short button press."))
 
 
 def unlock(chip: Chip, *, assume_yes: bool) -> None:
     if chip.family not in ("stm32f1", "gd32f1"):
-        raise SystemExit(f"Снятие защиты для {chip.name} не реализовано/не проверено.")
+        raise SystemExit(_("Unlocking {mcu} is not implemented/tested.").format(mcu=chip.name))
     if chip.rdp is False:
-        log.info("Защита уже выключена, ничего не делаю.")
+        log.info(_("Protection is already off, nothing to do."))
         return
-    confirm("Снятие защиты БЕЗВОЗВРАТНО сотрёт всю флеш-память (заводскую прошивку). Продолжить?", assume_yes)
+    confirm(_("Unlocking PERMANENTLY erases the whole flash (the stock firmware). Continue?"), assume_yes)
     ocd.run("halt_quiet\nstm32f1x unlock 0\necho @@OK=1\n", timeout=120)
-    log.info("Защита снята, флеш стёрта. Новые настройки вступят в силу после перезапуска питания.")
+    log.info(_("Protection removed, flash erased. The new settings take effect after a power cycle."))
 
 
 def wait_power_cycle(timeout_s: float = 300) -> Chip:
-    """Дождаться, пока плату обесточат и снова включат; вернуть новое состояние МК."""
-    log.info("Полностью обесточьте плату на 2-3 с (отключите ЛБП/батарею, не кнопкой),\n"
-             "затем подайте питание и ДЕРЖИТЕ кнопку: пустой МК не удерживает питание сам.")
+    """Wait until the board is unpowered and powered again; return the new MCU state."""
+    log.info(_("Fully unpower the board for 2-3 s (disconnect the PSU/battery, not with the button),\n"
+               "then power it and HOLD the button: an empty MCU does not hold the power itself."))
     deadline = time.time() + timeout_s
-    while time.time() < deadline:            # ждём пропадания
+    while time.time() < deadline:            # wait for power loss
         try:
             probe()
             time.sleep(0.5)
         except ocd.BoardNotFound:
-            log.info("Питание пропало, жду включения...")
+            log.info(_("Power lost, waiting for power on..."))
             break
     else:
-        raise SystemExit("Плата так и не была обесточена.")
-    while time.time() < deadline:            # ждём появления
+        raise SystemExit(_("The board was never unpowered."))
+    while time.time() < deadline:            # wait for it to come back
         try:
             chip = probe()
-            log.info("Плата снова на связи.")
+            log.info(_("The board is back online."))
             return chip
         except ocd.BoardNotFound:
             time.sleep(0.3)
-    raise SystemExit("Плата не появилась после перезапуска питания.")
+    raise SystemExit(_("The board did not come back after the power cycle."))
