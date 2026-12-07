@@ -30,6 +30,7 @@ class Sample:
     rpm: tuple[int, int]
     amp: tuple[float, float]
     enable: int
+    pwm: tuple[int, int] = (0, 0)
 
 
 def _s16(v: int) -> int:
@@ -39,7 +40,8 @@ def _s16(v: int) -> int:
 def _tcl(sy: dict, throttle: int, run_s: float, ramp_s: float, coast_s: float,
          perm: tuple[int, int], swap: int, motor: int) -> str:
     a = {k: f"0x{sy[k]:08x}" for k in ("bench_seq", "bench_throttle", "bench_brake", "bench_hall_perm",
-                                       "bench_hall_swap", "bench_motor", "enable", "curL_DC", "curR_DC")}
+                                       "bench_hall_swap", "bench_motor", "enable", "curL_DC", "curR_DC",
+                                       "pwml", "pwmr")}
     yl, yr = sy["rtY_Left"], sy["rtY_Right"]
     return f"""
 set seq 0
@@ -62,7 +64,9 @@ while {{1}} {{
   set el [expr {{[clock milliseconds] - $t0}}]
   if {{$el >= $total}} break
   if {{$el < {int(run_s * 1000)}}} {{
-    set thr [expr {{int({throttle} * min(1.0, $el / ({ramp_s} * 1000.0 + 1)))}}]
+    set f [expr {{$el / ({ramp_s} * 1000.0 + 1)}}]
+    if {{$f > 1.0}} {{ set f 1.0 }}
+    set thr [expr {{int({throttle} * $f)}}]
   }} else {{ set thr 0 }}
   mwh {a['bench_throttle']} [expr {{$thr & 0xFFFF}}]
   beat
@@ -71,7 +75,8 @@ while {{1}} {{
     set yr [read_memory 0x{yr + 6:08x} 8 1]; set nr [read_memory 0x{yr + 8:08x} 16 1]
     set cl [read_memory {a['curL_DC']} 16 1]; set cr [read_memory {a['curR_DC']} 16 1]
     set en [read_memory {a['enable']} 8 1]
-    echo "@@S$i=$el $thr $yl $nl $yr $nr $cl $cr $en"
+    set pl [read_memory {a['pwml']} 16 1]; set pr [read_memory {a['pwmr']} 16 1]
+    echo "@@S$i=$el $thr $yl $nl $yr $nr $cl $cr $en $pl $pr"
   }}
   incr i
   sleep 40
@@ -88,10 +93,13 @@ def run(sy: dict, throttle: int, run_s=MAX_RUN_S, ramp_s=RAMP_S, coast_s=1.0, pe
     for k, v in raw.items():
         if not k.startswith("S") or not k[1:].isdigit():
             continue
-        t, thr, el, nl, er, nr, cl, cr, en = (int(x, 0) for x in v.split())
+        t, thr, el, nl, er, nr, cl, cr, en, pl, pr = (int(x, 0) for x in v.split())
         samples.append(Sample(t / 1000, _s16(thr) if thr > 0x7fff else thr, (el, er), (_s16(nl), _s16(nr)),
-                              (_s16(cl) / A2BIT, _s16(cr) / A2BIT), en))
+                              (_s16(cl) / A2BIT, _s16(cr) / A2BIT), en, (_s16(pl), _s16(pr))))
     samples.sort(key=lambda s: s.t)
+    if not samples:
+        err = next((l for l in ocd.last_log().splitlines() if "Error" in l), "нет данных")
+        raise ocd.OpenOCDError(f"стендовый прогон не выполнился: {err.strip()}", ocd.last_log())
     return int(raw.get("EN0", "0"), 0), samples
 
 
@@ -138,7 +146,7 @@ def spin(chip: Chip, throttle: int, run_s: float, perm: tuple[int, int], swap: i
     if not en0:
         log.warn("моторы не включились перед импульсом (enable=0): ошибка мотора или ненулевая команда")
     for s in samples:
-        log.info(f"  {s.t:4.1f}с газ {s.thr:4d} | {s.rpm[side]:5d} об/мин {s.amp[side]:5.1f} А "
+        log.info(f"  {s.t:4.1f}с газ {s.thr:4d} pwm {s.pwm[side]:5d} | {s.rpm[side]:5d} об/мин {s.amp[side]:5.1f} А "
                  f"err {s.err[side]} | вкл {s.enable}")
     sm = _summary(samples, side, run_s, RAMP_S)
     log.info(f"Итог: {_fmt(sm)}" + "".join(f"\n    {d}" for e in sm["errs"] for d in decode_errcode(e)))
@@ -152,15 +160,16 @@ def _good(sm: dict) -> float:
     return abs(sm["rpm"]) / (1 + sm["amp"]) / (1 + sm["jitter"] / max(abs(sm["rpm"]), 1))
 
 
-def search(chip: Chip, throttle: int, run_s: float, motor: str) -> int:
-    """Перебор для одного мотора: 2 привязки разъёмов × 6 порядков Холлов = 12 импульсов."""
+def search(chip: Chip, throttle: int, run_s: float, motor: str, swaps=(0, 1)) -> int:
+    """Перебор для одного мотора: привязки разъёмов (2 или заданная) × 6 порядков Холлов."""
     sy = _check_fw(chip)
     side, mask, name = MOTORS[motor]
     run_s = min(run_s, MAX_RUN_S)
-    log.info(f"Мотор {name}: перебор 2 привязок разъёмов × 6 порядков Холлов = 12 импульсов\n"
-             f"по {run_s:.1f} с, газ {throttle}, пауза ~2 с (всего ~40 с). Ctrl+C — стоп (газ обнулится сам).\n")
+    n = 6 * len(swaps)
+    log.info(f"Мотор {name}: перебор {len(swaps)} привязк(и) разъёмов × 6 порядков Холлов = {n} импульсов\n"
+             f"по {run_s:.1f} с, газ {throttle}, пауза ~2 с (всего ~{n * 3.5:.0f} с). Ctrl+C — стоп (газ обнулится сам).\n")
     res = {}
-    for swap in (0, 1):
+    for swap in swaps:
         for p in range(6):
             perm = (p, p)
             en0, samples = run(sy, throttle, run_s=run_s, perm=perm, swap=swap, motor=mask)

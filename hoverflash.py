@@ -101,7 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--time", type=float, default=1.0, help="длительность импульса, не больше 1 с")
     sp.add_argument("--perm", type=int, nargs=2, default=[0, 0], metavar=("L", "R"),
                     help="порядок Холлов левого/правого: 0..5 = UVW UWV VUW VWU WUV WVU")
-    sp.add_argument("--swap", action="store_true", help="переставить разъёмы Холлов между моторами")
+    sp.add_argument("--swap", action="store_true", help="переставить разъёмы Холлов между моторами (с --search: перебирать только этот случай)")
     sp.add_argument("--search", action="store_true", help="перебрать все порядки и привязки (12 импульсов)")
     sp.add_argument("--motor", choices=["L", "R"], required=True, help="какой мотор крутить: L или R")
     sub.add_parser("doctor", help="проверить окружение и ST-Link")
@@ -169,7 +169,8 @@ def main() -> int:
             return diag.print_tests(diag.run_tests(chip, args.elf))
         elif args.cmd == "spin":
             if args.search:
-                return bench.search(chip, args.throttle, args.time, args.motor)
+                return bench.search(chip, args.throttle, args.time, args.motor,
+                                    swaps=(1,) if args.swap else (0, 1))
             return bench.spin(chip, args.throttle, args.time, tuple(args.perm), int(args.swap), args.motor)
         elif args.cmd == "monitor":
             diag.monitor(chip, args.elf, args.time, args.interval)
