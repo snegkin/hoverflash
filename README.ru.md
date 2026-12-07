@@ -10,6 +10,11 @@
 - сборка по файлу платы (`-DBOARD_CUSTOM` + сгенерированный `board_custom.h`);
 - стендовый режим `BENCH_CMD`: газ задаёт отладчик, для первых запусков моторов без ручек.
 
+Для раздельных плат (своя плата на каждый мотор, GD32F130) — другая прошивка,
+[Hoverboard-Firmware-Hack-Gen2.x-GD32](https://github.com/RoboDurden/Hoverboard-Firmware-Hack-Gen2.x-GD32):
+подмодуль `gen2/`, форк с веткой `hoverflash` (исправления сборки под Linux и библиотека GD32F130 SPL,
+чтобы собиралось обычным `make` без Keil и PlatformIO).
+
 Интерфейс по умолчанию на английском; русский — `--lang ru` или `./hoverflash.py config lang ru`.
 
 > **Безопасность.** Плата гироскутера управляет моторами в несколько сотен ватт. Первые запуски —
@@ -32,10 +37,11 @@ cd hoverflash && ./hoverflash.py doctor
 |---|---|---|
 | `lang` | язык интерфейса: `en` или `ru` | `en` |
 | `foc_dir` | исходники FOC | подмодуль `foc/` |
+| `gen2_dir` | исходники Gen2.x (раздельные платы) | подмодуль `gen2/` |
 | `wait` | сколько секунд ждать включения платы | 60 |
 
 `./hoverflash.py config` показывает настройки, `config КЛЮЧ ЗНАЧЕНИЕ` меняет одну из них.
-Переменные окружения `HOVERFLASH_LANG` и `HOVERFLASH_FOC_DIR` важнее файла.
+Переменные окружения `HOVERFLASH_LANG`, `HOVERFLASH_FOC_DIR` и `HOVERFLASH_GEN2_DIR` важнее файла.
 
 ## Поддерживаемые платы
 
@@ -64,7 +70,7 @@ cd hoverflash && ./hoverflash.py doctor
 
 Где что на каждой плате (разъёмы, SWD, пищалка, светодиод, ключи, что проверено) —
 `boards/<имя>.md`: [stm32](boards/stm32.md), [at32](boards/at32.md), [gd32b](boards/gd32b.md),
-[gd32](boards/gd32.md), [alt1](boards/alt1.md).
+[gd32](boards/gd32.md), [alt1](boards/alt1.md), [tt-sd22](boards/tt-sd22.md).
 
 | Плата | МК | BOARD_VARIANT | Особенности |
 |---|---|---|---|
@@ -72,6 +78,22 @@ cd hoverflash && ./hoverflash.py doctor
 | gd32  | GD32F103RCT6  | 0 | Та же разводка, что stm32; SWD IDCODE 0x2ba01477. |
 | at32  | AT32F403 (Cortex-M4) | 2 | Самоподхват PC9, активная пищалка PA15, светодиода нет. Холлы длинного кабеля PB3/PB4/PB5 (не PB5-7!), короткого — PC10-12. Ток покоя датчиков калибруется при включённом мосте. Флеш пишется через регистры (openocd не знает AT32). Моторы проверены. |
 | gd32b | GD32F103RCT6, другая разводка | 3 | Самоподхват PC13, кнопка PC14, пищалка PC15, батарея PC0, Холлы PB6-8 и PC9/PC10/PA12, ток звена PA1/PC2. `probe` не отличает её от gd32 — плату указывать явно. SWD-разъём: GND, 3V3, SWDIO, SWCLK. Моторы проверены. |
+| tt-sd22 | GD32F130C8T6 ×2 | — | Раздельная пара TT-SD2.2, разводка Gen2.x 2.1.1. Пока только сборка: не прошивалась, разводка по фото. |
+
+## Раздельные платы (Gen2.x)
+
+У раздельной пары своя плата на каждый мотор; ведущая читает ручки и управляет ведомой по UART.
+В файле платы — только разводка Gen2.x (`firmware = "gen2"`, `layout = "2.1.1"`), выводы описаны
+в самой прошивке (`gen2/HoverBoardGigaDevice/Inc/defines/defines_2-T-L.h`).
+
+```
+./hoverflash.py build gen2-master --board tt-sd22   # → firmware/gen2-master_tt-sd22.bin
+./hoverflash.py build gen2-slave  --board tt-sd22   # → firmware/gen2-slave_tt-sd22.bin
+```
+
+`gen2-master`: ручки на PA2 (скорость) и PA3 (руление) разъёма связи, питание 3.3 В; ведомая — на запасном
+UART-разъёме ведущей PB6/PB7. Логики тележки (газ + тормоз, задний ход) пока нет. `probe`, `flash`,
+`identify`, `test` GD32F130 ещё не знают.
 
 ## Подключение
 

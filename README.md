@@ -10,6 +10,11 @@ the `foc/` submodule is a fork with the `at32-board-variant` branch, which adds:
 - builds from a board description file (`-DBOARD_CUSTOM` + a generated `board_custom.h`);
 - a bench mode (`BENCH_CMD`): the debugger drives the throttle for the first motor runs, no handles needed.
 
+Split boards (one board per motor, GD32F130) use
+[Hoverboard-Firmware-Hack-Gen2.x-GD32](https://github.com/RoboDurden/Hoverboard-Firmware-Hack-Gen2.x-GD32)
+instead: the `gen2/` submodule, a fork with the `hoverflash` branch (Linux build fixes and the GD32F130 SPL,
+so plain `make` works without Keil or PlatformIO).
+
 The interface is English by default; Russian: `--lang ru` or `./hoverflash.py config lang ru`.
 
 > **Safety.** A hoverboard mainboard drives motors of several hundred watts. Do the first runs with the
@@ -32,10 +37,11 @@ Settings live in `~/.config/hoverflash/config.toml`:
 |---|---|---|
 | `lang` | interface language: `en` or `ru` | `en` |
 | `foc_dir` | FOC sources | the `foc/` submodule |
+| `gen2_dir` | Gen2.x sources (split boards) | the `gen2/` submodule |
 | `wait` | seconds to wait for the board to power on | 60 |
 
 Use `./hoverflash.py config` to show them and `config KEY VALUE` to change one.
-The environment variables `HOVERFLASH_LANG` and `HOVERFLASH_FOC_DIR` override the file.
+The environment variables `HOVERFLASH_LANG`, `HOVERFLASH_FOC_DIR` and `HOVERFLASH_GEN2_DIR` override the file.
 
 ## Supported boards
 
@@ -64,7 +70,7 @@ After `board set`, `calibrate-battery` or `--save`, rebuild and reflash the firm
 
 What is where on each board (connectors, SWD, buzzer, LED, what was verified) is in `boards/<name>.md`
 (in Russian): [stm32](boards/stm32.md), [at32](boards/at32.md), [gd32b](boards/gd32b.md),
-[gd32](boards/gd32.md), [alt1](boards/alt1.md).
+[gd32](boards/gd32.md), [alt1](boards/alt1.md), [tt-sd22](boards/tt-sd22.md).
 
 | Board | MCU | BOARD_VARIANT | Notes |
 |---|---|---|---|
@@ -72,6 +78,22 @@ What is where on each board (connectors, SWD, buzzer, LED, what was verified) is
 | gd32  | GD32F103RCT6  | 0 | Same pinout as stm32; SWD IDCODE 0x2ba01477. |
 | at32  | AT32F403 (Cortex-M4) | 2 | Power latch PC9, active buzzer PA15, no LED. Long hall cable PB3/PB4/PB5 (not PB5-7!), short one PC10-12. Current offsets are calibrated with the bridge on. Flash is written through registers (openocd does not know AT32). Motors verified. |
 | gd32b | GD32F103RCT6, other pinout | 3 | Latch PC13, button PC14, buzzer PC15, battery PC0, halls PB6-8 and PC9/PC10/PA12, DC current PA1/PC2. `probe` cannot tell it from gd32, so name the board explicitly. SWD header: GND, 3V3, SWDIO, SWCLK. Motors verified. |
+| tt-sd22 | GD32F130C8T6 ×2 | — | Split board pair TT-SD2.2, Gen2.x layout 2.1.1. Builds only so far: not flashed, layout from photos. |
+
+## Split boards (Gen2.x)
+
+A split board pair has one board per motor; the master reads the handles and drives the slave over UART.
+Its board file names only the Gen2.x layout (`firmware = "gen2"`, `layout = "2.1.1"`), the pins live in
+the firmware (`gen2/HoverBoardGigaDevice/Inc/defines/defines_2-T-L.h`).
+
+```
+./hoverflash.py build gen2-master --board tt-sd22   # → firmware/gen2-master_tt-sd22.bin
+./hoverflash.py build gen2-slave  --board tt-sd22   # → firmware/gen2-slave_tt-sd22.bin
+```
+
+`gen2-master`: handles on PA2 (speed) and PA3 (steering) of the master-slave header, powered from 3.3 V;
+the slave hangs on the master's spare UART header PB6/PB7. The cart logic (throttle + brake, reverse) is
+not there yet. `probe`, `flash`, `identify`, `test` do not know GD32F130 yet.
 
 ## Wiring
 
