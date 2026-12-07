@@ -19,8 +19,10 @@ msgid ""
 "  flash FILE.bin   write firmware (backup before, verify after)\n"
 "  verify FILE.bin  compare the flash with a file\n"
 "  profiles         list build profiles (handle setups) and boards\n"
+"  setup [NAME]     menu: choose how the handles, brake, reverse and limits behave for a board\n"
+"                   (only what its firmware offers); saved as setups/NAME.toml\n"
 "  build PROFILE    build firmware (FOC or Gen2.x): --board NAME, --cells, --imax, --nmax, --mode,\n"
-"                   --set NAME=VALUE, --unset NAME  (output in firmware/)\n"
+"                   --set NAME=VALUE, --unset NAME  (output in firmware/); or build --setup NAME\n"
 "  doctor           check the environment: openocd, compiler, ST-Link and its firmware version\n"
 "  test             self-test of running FOC firmware (loop, interrupts, power, battery,\n"
 "                   current and hall sensors, handles) with error analysis\n"
@@ -50,8 +52,10 @@ msgstr ""
 "  flash FILE.bin   записать прошивку (перед этим резервная копия, после — сверка)\n"
 "  verify FILE.bin  сравнить флеш-память с файлом\n"
 "  profiles         список профилей сборки (варианты ручек) и плат\n"
+"  setup [ИМЯ]      меню: как ведут себя ручки, тормоз, задний ход, ограничения для платы\n"
+"                   (только то, что есть в её прошивке); сохраняется в setups/ИМЯ.toml\n"
 "  build PROFILE    собрать прошивку (FOC или Gen2.x): --board ИМЯ, --cells, --imax, --nmax, --mode,\n"
-"                   --set ИМЯ=ЗНАЧ, --unset ИМЯ  (результат в firmware/)\n"
+"                   --set ИМЯ=ЗНАЧ, --unset ИМЯ  (результат в firmware/); или build --setup ИМЯ\n"
 "  doctor           проверить окружение: openocd, компилятор, ST-Link и версию его прошивки\n"
 "  test             автотест работающей прошивки FOC (цикл, прерывания, питание, батарея,\n"
 "                   датчики тока и Холла, ручки) с разбором ошибок\n"
@@ -1558,3 +1562,327 @@ msgstr "собрать прошивку по профилю (FOC или Gen2.x, 
 #: hoverflash.py:112
 msgid "Gen2.x sources for split boards (default: the gen2/ submodule)"
 msgstr "исходники Gen2.x для раздельных плат (по умолчанию подмодуль gen2/)"
+
+#: hoverflash.py:107
+msgid "build a setup made with the setup menu (setups/<name>.toml)"
+msgstr "собрать настройку из меню setup (setups/<имя>.toml)"
+
+#: hoverflash.py:123
+msgid "menu: how the handles, brake, reverse, limits behave; saved for build --setup"
+msgstr "меню: как ведут себя ручки, тормоз, задний ход, ограничения; сохраняется для build --setup"
+
+#: hoverflash.py:124
+msgid "setup name (setups/<name>.toml); new if it does not exist"
+msgstr "имя настройки (setups/<имя>.toml); если нет — новая"
+
+#: hoverflash.py:125
+msgid "print the setup and the config.h edits, no menu"
+msgstr "показать настройку и правки config.h, без меню"
+
+#: hoverflash.py:248
+msgid "build needs PROFILE and --board, or --setup NAME"
+msgstr "для build нужны ПРОФИЛЬ и --board или --setup ИМЯ"
+
+#: hoverflash.py:239
+msgid "--setup already names the board and the handles: no PROFILE, --board, --legacy-variant"
+msgstr "в --setup уже есть плата и ручки: ПРОФИЛЬ, --board, --legacy-variant не нужны"
+
+#: hoverflash.py:211
+msgid "config.h for {profile}:"
+msgstr "config.h для {profile}:"
+
+#: options.py:82
+msgid "torque and speed modes work only with FOC motor control"
+msgstr "режимы по моменту и по скорости работают только с управлением FOC"
+
+#: options.py:88
+msgid "When the throttle is released"
+msgstr "При отпускании газа"
+
+#: options.py:96
+msgid "Electric brake strength"
+msgstr "Сила электротормоза"
+
+#: options.py:101
+msgid "Reverse"
+msgstr "Задний ход"
+
+#: options.py:104
+msgid "Brake handle"
+msgstr "Ручка тормоза"
+
+#: options.py:107
+msgid "Hold the cart at standstill"
+msgstr "Удерживать тележку на месте"
+
+#: options.py:113
+msgid "Driving modes at power-on"
+msgstr "Режимы езды при включении"
+
+#: options.py:118
+msgid "Cruise control"
+msgstr "Круиз-контроль"
+
+#: options.py:120 options.py:154
+msgid "Motor control"
+msgstr "Управление мотором"
+
+#: options.py:126
+msgid "Field weakening (more top speed, more current)"
+msgstr "Ослабление поля (выше скорость, больше ток)"
+
+#: options.py:131
+msgid "Max motor current"
+msgstr "Наибольший ток мотора"
+
+#: options.py:134
+msgid "Max motor speed"
+msgstr "Наибольшие обороты мотора"
+
+#: options.py:137
+msgid "Battery cells"
+msgstr "Банок в батарее"
+
+#: options.py:141 options.py:162
+msgid "Beep when driving backwards"
+msgstr "Пищать при езде назад"
+
+#: options.py:144 options.py:169
+msgid "Power off when idle"
+msgstr "Выключаться при простое"
+
+#: options.py:148
+msgid "Handles"
+msgstr "Ручки"
+
+#: options.py:151
+msgid "Separate brake handle, reverse, braking on release"
+msgstr "Отдельная ручка тормоза, задний ход, торможение при отпускании"
+
+#: options.py:158
+msgid "The speed handle sets"
+msgstr "Ручка скорости задаёт"
+
+#: options.py:165
+msgid "Power off on an empty battery"
+msgstr "Выключаться при разряде батареи"
+
+#: options.py:167
+msgid "DC current limit per board"
+msgstr "Ограничение тока на плату"
+
+#: options.py:89
+msgid "What the cart does when you let go of the throttle."
+msgstr "Что делает тележка, когда отпускаешь газ."
+
+#: options.py:94 options.py:98 options.py:109 options.py:124 options.py:127 options.py:135 options.py:145
+msgid "needs a handle profile"
+msgstr "нужен профиль с ручками"
+
+#: options.py:97
+msgid "Braking on a released throttle: 100 is gentle, 300 is strong."
+msgstr "Торможение при отпущенном газе: 100 — мягко, 300 — сильно."
+
+#: options.py:103 options.py:106 options.py:116 options.py:142
+msgid "needs the brake handle (hovercar profiles)"
+msgstr "нужна ручка тормоза (профили hovercar)"
+
+#: options.py:108
+msgid "Keeps the wheels locked when stopped (on a slope too)."
+msgstr "Держит колёса на месте после остановки (и на уклоне)."
+
+#: options.py:114
+msgid "Beginner / intermediate / advanced, chosen by the handles held while switching on: nothing pressed — beginner (slow), brake — intermediate, brake + throttle — advanced."
+msgstr "Новичок / средний / опытный — выбирается ручками при включении: ничего не нажато — новичок (медленно), тормоз — средний, тормоз + газ — опытный."
+
+#: options.py:119
+msgid "needs a sideboard with buttons, these boards have none"
+msgstr "нужна боковая плата с кнопками, у этих плат её нет"
+
+#: options.py:131 options.py:167
+msgid "A"
+msgstr "А"
+
+#: options.py:132
+msgid "the bench profile has its own 3 A"
+msgstr "у стендового профиля свои 3 А"
+
+#: options.py:134
+msgid "rpm"
+msgstr "об/мин"
+
+#: options.py:138
+msgid "10 = 36 V hoverboard battery, 12 = 43 V. Sets the low battery warnings and cut-off."
+msgstr "10 — батарея гироскутера 36 В, 12 — 43 В. От этого зависят предупреждения о разряде и отключение."
+
+#: options.py:144 options.py:169
+msgid "min"
+msgstr "мин"
+
+#: options.py:150
+msgid "the handles are read by the master"
+msgstr "ручки читает ведущая плата"
+
+#: options.py:153
+msgid "Gen2.x has no cart logic yet (planned in the fork via PILOT_USER)"
+msgstr "в Gen2.x пока нет логики тележки (планируется в форке через PILOT_USER)"
+
+#: options.py:160 options.py:163 options.py:170
+msgid "set on the master"
+msgstr "задаётся на ведущей"
+
+#: options.py:190
+msgid "not in this firmware"
+msgstr "нет в этой прошивке"
+
+#: options.py:192
+msgid "not with these handles"
+msgstr "не с этими ручками"
+
+#: options.py:90
+msgid "slows down by itself (like engine braking), VLT_MODE"
+msgstr "сама замедляется (как торможение двигателем), VLT_MODE"
+
+#: options.py:91
+msgid "rolls freely, TRQ_MODE"
+msgstr "катится накатом, TRQ_MODE"
+
+#: options.py:92
+msgid "rolls with an adjustable electric brake, TRQ_MODE"
+msgstr "катится с настраиваемым электротормозом, TRQ_MODE"
+
+#: options.py:93
+msgid "throttle sets the speed, release = stop, SPD_MODE"
+msgstr "газ задаёт скорость, отпустил — стоп, SPD_MODE"
+
+#: options.py:100
+msgid "only with 'rolls with an adjustable electric brake'"
+msgstr "только при «катится с настраиваемым электротормозом»"
+
+#: options.py:102
+msgid "double brake press at standstill (built into FOC HOVERCAR)"
+msgstr "двойное нажатие тормоза на стоянке (встроено в FOC HOVERCAR)"
+
+#: options.py:105
+msgid "brakes in proportion to the press"
+msgstr "тормозит пропорционально нажатию"
+
+#: options.py:110
+msgid "not with 'throttle sets the speed' and only with FOC motor control"
+msgstr "не при «газ задаёт скорость» и только с управлением FOC"
+
+#: options.py:118 options.py:152 setupcmd.py:103
+msgid "no"
+msgstr "нет"
+
+#: options.py:121
+msgid "FOC: quiet, all modes"
+msgstr "FOC: тихо, все режимы"
+
+#: options.py:122
+msgid "sinusoidal: voltage mode only"
+msgstr "синус: только режим по напряжению"
+
+#: options.py:123
+msgid "block commutation: voltage mode only, loud"
+msgstr "блочная коммутация: только режим по напряжению, шумно"
+
+#: options.py:128
+msgid "only with FOC motor control"
+msgstr "только с управлением FOC"
+
+#: options.py:149
+msgid "speed (PA2) and steering (PA3), REMOTE_ADC"
+msgstr "скорость (PA2) и руление (PA3), REMOTE_ADC"
+
+#: options.py:155
+msgid "sinusoidal: quiet"
+msgstr "синус: тихо"
+
+#: options.py:155
+msgid "block commutation: louder"
+msgstr "блочная коммутация: громче"
+
+#: options.py:159
+msgid "voltage (PWM): like a throttle"
+msgstr "напряжение (ШИМ): как газ"
+
+#: options.py:159
+msgid "speed: needs tuned PID"
+msgstr "скорость: нужен настроенный ПИД"
+
+#: setupcmd.py:103
+msgid "yes"
+msgstr "да"
+
+#: setupcmd.py:139
+msgid "Board:"
+msgstr "Плата:"
+
+#: setupcmd.py:145
+msgid "Handles:"
+msgstr "Ручки:"
+
+#: setupcmd.py:179
+msgid "  Not available here:"
+msgstr "  Здесь недоступно:"
+
+#: setupcmd.py:29
+msgid "invalid setup name: {name!r}"
+msgstr "недопустимое имя настройки: {name!r}"
+
+#: setupcmd.py:58
+msgid "no setup {name} ({path}); known: {known}"
+msgstr "нет настройки {name} ({path}); есть: {known}"
+
+#: setupcmd.py:67
+msgid "{path}: profile {profile} does not fit board {board}"
+msgstr "{path}: профиль {profile} не подходит к плате {board}"
+
+#: setupcmd.py:161
+msgid "Setup '{name}': board {board} [{fw}], handles {profile}"
+msgstr "Настройка '{name}': плата {board} [{fw}], ручки {profile}"
+
+#: setupcmd.py:63
+msgid "{path}: no '{key}'"
+msgstr "{path}: нет '{key}'"
+
+#: setupcmd.py:71
+msgid "{path}: unknown option {key}"
+msgstr "{path}: неизвестный параметр {key}"
+
+#: setupcmd.py:124
+msgid "  enter a number from 1 to {n}"
+msgstr "  введите число от 1 до {n}"
+
+#: setupcmd.py:75
+msgid "{path}: {key} = {value!r} is not allowed"
+msgstr "{path}: {key} = {value!r} — недопустимое значение"
+
+#: setupcmd.py:119
+msgid "number"
+msgstr "номер"
+
+#: setupcmd.py:128
+msgid "{title}, {lo}–{hi}{unit} (Enter — keep {cur}): "
+msgstr "{title}, {lo}–{hi}{unit} (Enter — оставить {cur}): "
+
+#: setupcmd.py:135
+msgid "  a whole number from {lo} to {hi}"
+msgstr "  целое число от {lo} до {hi}"
+
+#: setupcmd.py:199
+msgid "number — change, b — board, h — handles, s — save, m — save and build, q — quit: "
+msgstr "номер — изменить, b — плата, h — ручки, s — сохранить, m — сохранить и собрать, q — выйти: "
+
+#: setupcmd.py:119
+msgid " (Enter — keep)"
+msgstr " (Enter — оставить)"
+
+#: setupcmd.py:193
+msgid "Setup name (Enter — {default}): "
+msgstr "Имя настройки (Enter — {default}): "
+
+#: setupcmd.py:219
+msgid "  ?"
+msgstr "  ?"

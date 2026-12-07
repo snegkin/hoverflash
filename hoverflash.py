@@ -22,8 +22,10 @@ Commands:
   flash FILE.bin   write firmware (backup before, verify after)
   verify FILE.bin  compare the flash with a file
   profiles         list build profiles (handle setups) and boards
+  setup [NAME]     menu: choose how the handles, brake, reverse and limits behave for a board
+                   (only what its firmware offers); saved as setups/NAME.toml
   build PROFILE    build firmware (FOC or Gen2.x): --board NAME, --cells, --imax, --nmax, --mode,
-                   --set NAME=VALUE, --unset NAME  (output in firmware/)
+                   --set NAME=VALUE, --unset NAME  (output in firmware/); or build --setup NAME
   doctor           check the environment: openocd, compiler, ST-Link and its firmware version
   test             self-test of running FOC firmware (loop, interrupts, power, battery,
                    current and hall sensors, handles) with error analysis
@@ -100,8 +102,9 @@ def build_parser(cfg: dict) -> argparse.ArgumentParser:
     v.add_argument("file", type=existing_file)
     sub.add_parser("profiles", help=_("list build profiles and boards"))
     bd = sub.add_parser("build", help=_("build firmware for a profile (FOC or Gen2.x, by the board)"))
-    bd.add_argument("profile", choices=list(PROFILES))
-    bd.add_argument("--board", required=True, help=_("board: name of boards/<name>.toml"))
+    bd.add_argument("profile", nargs="?", choices=list(PROFILES))
+    bd.add_argument("--board", help=_("board: name of boards/<name>.toml"))
+    bd.add_argument("--setup", help=_("build a setup made with the setup menu (setups/<name>.toml)"))
     bd.add_argument("--legacy-variant", action="store_true",
                     help=_("build with BOARD_VARIANT instead of the board file (for comparison)"))
     bd.add_argument("--foc-dir", type=Path,
@@ -117,6 +120,9 @@ def build_parser(cfg: dict) -> argparse.ArgumentParser:
     bd.add_argument("--set", action="append", default=[], metavar=_("NAME=VALUE"), help=_("any #define"))
     bd.add_argument("--unset", action="append", default=[], metavar=_("NAME"), help=_("disable a #define"))
     bd.add_argument("--tag", help=_("file name suffix"))
+    su = sub.add_parser("setup", help=_("menu: how the handles, brake, reverse, limits behave; saved for build --setup"))
+    su.add_argument("name", nargs="?", help=_("setup name (setups/<name>.toml); new if it does not exist"))
+    su.add_argument("--show", action="store_true", help=_("print the setup and the config.h edits, no menu"))
     sp = sub.add_parser("spin", help=_("bench: short throttle pulse (bench profile firmware)"))
     sp.add_argument("--throttle", type=int, default=50, help=_("throttle out of 1000, at most 100 (default 50)"))
     sp.add_argument("--time", type=float, default=1.0, help=_("pulse length, at most 1 s"))
@@ -166,6 +172,7 @@ def main() -> int:
     i18n.setup(_pre_lang(sys.argv[1:], cfg))
     # imported after the language is set: some modules build translated tables at import time
     from hf import bench, boardcmd, boards as boardsmod, build as buildmod, chip as chipmod, diag, identify, log, ocd
+    from hf import setupcmd
 
     args = build_parser(cfg).parse_args()
     log.setup(args.cmd, args.verbose)
@@ -181,6 +188,44 @@ def main() -> int:
     if args.cmd == "profiles":
         log.info(buildmod.list_profiles())
         return 0
+    def build_setup(s, extra=None, extra_unset=()) -> int:
+        """Build every firmware of a setup (Gen2.x: master and slave) with its options."""
+        try:
+            for prof in s.build_profiles():
+                sets, unsets = s.edits(prof)
+                sets.update(extra or {})
+                buildmod.build(prof, s.board, foc_dir=args.foc_dir.expanduser(), gen2_dir=args.gen2_dir.expanduser(),
+                               extra_set=sets, extra_unset=unsets + list(extra_unset), tag=s.name)
+            return 0
+        except buildmod.BuildError as e:
+            log.error(str(e))
+            return 1
+
+    if args.cmd == "setup":
+        try:
+            if args.show:
+                s = setupcmd.load(args.name or "")
+                log.info(setupcmd.dumps(s).rstrip())
+                for prof in s.build_profiles():
+                    sets, unsets = s.edits(prof)
+                    log.info(_("config.h for {profile}:").format(profile=prof))
+                    for k, v in sets.items():
+                        log.info(f"  #define {k} {v}".rstrip())
+                    for k in unsets:
+                        log.info(f"  // #define {k}")
+                return 0
+            args.foc_dir, args.gen2_dir = buildmod.DEFAULT_FOC_DIR, buildmod.DEFAULT_GEN2_DIR
+            if "foc_dir" in cfg:
+                args.foc_dir = Path(cfg["foc_dir"])
+            if "gen2_dir" in cfg:
+                args.gen2_dir = Path(cfg["gen2_dir"])
+            return setupcmd.Menu().run(args.name, build_setup)
+        except (setupcmd.SetupError, boardsmod.BoardError) as e:
+            log.error(str(e))
+            return 1
+        except (EOFError, KeyboardInterrupt):
+            log.info("")
+            return 1
     if args.cmd == "build":
         extra = buildmod.parse_quick(args)
         for kv in args.set:
@@ -189,6 +234,19 @@ def main() -> int:
                 return 1
             k, v = kv.split("=", 1)
             extra[k.strip()] = v.strip()
+        if args.setup:
+            if args.profile or args.board or args.legacy_variant:
+                log.error(_("--setup already names the board and the handles: no PROFILE, --board, --legacy-variant"))
+                return 1
+            try:
+                s = setupcmd.load(args.setup)
+            except setupcmd.SetupError as e:
+                log.error(str(e))
+                return 1
+            return build_setup(s, extra, args.unset)
+        if not args.profile or not args.board:
+            log.error(_("build needs PROFILE and --board, or --setup NAME"))
+            return 1
         try:
             buildmod.build(args.profile, args.board, foc_dir=args.foc_dir.expanduser(),
                            gen2_dir=args.gen2_dir.expanduser(), extra_set=extra,

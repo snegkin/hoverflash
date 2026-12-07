@@ -139,6 +139,25 @@ Run it **before** `unlock`: after erasing, all pins are in the reset state and t
 If there is no confident match, do not flash FOC; find the pins first. The command prints candidates
 and saves the registers to `logs/`.
 
+## Behaviour menu (`setup`)
+
+`./hoverflash.py setup [NAME]` is a text menu: pick the board and the handles, then choose what the cart
+does: what happens when the throttle is released (engine-like braking, coasting, adjustable electric
+brake, speed control), standstill hold, driving modes at power-on, motor control type, current and
+speed limits, battery cells, beeps, auto power-off. Only what the board's firmware and the chosen handles
+offer is listed; the rest is shown as "not available here" with the reason (e.g. Gen2.x has no separate
+brake handle and reverse yet).
+
+The choice is saved as `setups/NAME.toml` (not in git). `m` in the menu saves and builds; later:
+
+```
+./hoverflash.py build --setup NAME     # Gen2.x: builds the master and the slave together
+./hoverflash.py setup NAME --show      # the setup and the config.h edits it makes
+```
+
+The defaults are those of the plain profiles: `build --setup` with untouched options gives the same
+binary as `build hovercar --board ...`.
+
 ## Build profiles
 
 | Profile | What it does |

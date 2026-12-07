@@ -21,6 +21,7 @@ PROFILES = {
     },
     "hovercar-ebrake": {
         "firmware": "foc",
+        "menu": False,              # the setup menu has this as an option of hovercar
         "variant": "VARIANT_HOVERCAR",
         "title": N_("Like hovercar, but torque mode + adjustable electric brake when the throttle is released"),
         "wiring": N_("Same as hovercar."),
@@ -30,6 +31,7 @@ PROFILES = {
     },
     "bench": {
         "firmware": "foc",
+        "menu": False,              # not a driving setup
         "variant": "VARIANT_HOVERCAR",
         "title": N_("BENCH: throttle and hall order are set by the spin command via the debugger, handles are ignored. "
                    "Not for riding"),
@@ -58,6 +60,7 @@ PROFILES = {
     },
     "gen2-slave": {
         "firmware": "gen2",
+        "pair_of": "gen2-master",   # the setup menu builds it together with the master
         "title": N_("Split board, SLAVE: driven by the master over UART"),
         "wiring": N_("Own master-slave header (PA2/PA3) to the master's spare UART header PB6/PB7, TX↔RX crossed."),
         "set": {"SLAVE": ""},
