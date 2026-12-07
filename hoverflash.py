@@ -104,6 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--swap", action="store_true", help="переставить разъёмы Холлов между моторами (с --search: перебирать только этот случай)")
     sp.add_argument("--search", action="store_true", help="перебрать все порядки и привязки (12 импульсов)")
     sp.add_argument("--motor", choices=["L", "R"], required=True, help="какой мотор крутить: L или R")
+    sp.add_argument("--rpm-max", type=int, default=60, help="автостоп выше этих оборотов (по умолчанию 60)")
     sub.add_parser("doctor", help="проверить окружение и ST-Link")
     ex = sub.add_parser("explain", help="разобрать журнал")
     ex.add_argument("logfile", nargs="?", type=existing_file)
@@ -170,8 +171,9 @@ def main() -> int:
         elif args.cmd == "spin":
             if args.search:
                 return bench.search(chip, args.throttle, args.time, args.motor,
-                                    swaps=(1,) if args.swap else (0, 1))
-            return bench.spin(chip, args.throttle, args.time, tuple(args.perm), int(args.swap), args.motor)
+                                    swaps=(1,) if args.swap else (0, 1), rpm_max=args.rpm_max)
+            return bench.spin(chip, args.throttle, args.time, tuple(args.perm), int(args.swap), args.motor,
+                              rpm_max=args.rpm_max)
         elif args.cmd == "monitor":
             diag.monitor(chip, args.elf, args.time, args.interval)
         return 0
