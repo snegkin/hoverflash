@@ -63,7 +63,7 @@ VARIANTS = [
     _v(1, "вариант 1 FOC", ["alt1"], latch="PC15", buzzer="PC13", button="PB9",
        vbat="PA1", halls=HALLS_STD, dc=["PC0", "PC1"]),
     _v(2, "плата на AT32F403", ["at32"], latch="PC9", buzzer="PA15", button="PA1",
-       vbat="PC2", halls=HALLS_STD, dc=["PC0", "PC1"], extra={"PC14": ("out", "светодиод")}, mcu="at32f403"),
+       vbat="PC2", halls=["PB3", "PB4", "PB5", "PC10", "PC11", "PC12"], dc=["PC0", "PC1"], extra={"PC14": ("out", "светодиод")}, mcu="at32f403"),
     _v(3, "GD32-плата с другой разводкой", ["gd32b"], latch="PC13", buzzer="PC15", button="PC14",
        vbat="PC0", halls=["PB6", "PB7", "PB8", "PC9", "PC10", "PA12"], dc=["PA1", "PC2"]),
 ]
