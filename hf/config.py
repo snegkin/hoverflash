@@ -2,16 +2,17 @@
 
     lang = "en"            # interface language: en | ru
     foc_dir = "~/src/foc"  # FOC sources (default: the foc/ submodule)
+    gen2_dir = "~/src/gen2"  # Gen2.x sources for split boards (default: the gen2/ submodule)
     wait = 60              # seconds to wait for the board to power on
 
-Environment overrides: HOVERFLASH_LANG, HOVERFLASH_FOC_DIR. Command line options override everything.
+Environment overrides: HOVERFLASH_LANG, HOVERFLASH_FOC_DIR, HOVERFLASH_GEN2_DIR. Command line options override everything.
 """
 
 import os
 import tomllib
 from pathlib import Path
 
-KEYS = {"lang": str, "foc_dir": str, "wait": float}
+KEYS = {"lang": str, "foc_dir": str, "gen2_dir": str, "wait": float}
 
 
 def path() -> Path:
@@ -37,6 +38,8 @@ def load() -> dict:
         cfg["lang"] = os.environ["HOVERFLASH_LANG"]
     if os.environ.get("HOVERFLASH_FOC_DIR"):
         cfg["foc_dir"] = os.environ["HOVERFLASH_FOC_DIR"]
+    if os.environ.get("HOVERFLASH_GEN2_DIR"):
+        cfg["gen2_dir"] = os.environ["HOVERFLASH_GEN2_DIR"]
     return cfg
 
 

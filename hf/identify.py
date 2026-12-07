@@ -65,6 +65,8 @@ def load_variants() -> list[Variant]:
     from . import boards as boardsmod
     out: dict[tuple, Variant] = {}
     for b in boardsmod.all_boards():
+        if b.firmware != "foc":         # split boards: other GPIO registers, not compared yet
+            continue
         v = _from_board(b)
         key = tuple(sorted(v.pins.items()))
         if key in out:

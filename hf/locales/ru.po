@@ -19,7 +19,7 @@ msgid ""
 "  flash FILE.bin   write firmware (backup before, verify after)\n"
 "  verify FILE.bin  compare the flash with a file\n"
 "  profiles         list build profiles (handle setups) and boards\n"
-"  build PROFILE    build FOC firmware: --board NAME, --cells, --imax, --nmax, --mode,\n"
+"  build PROFILE    build firmware (FOC or Gen2.x): --board NAME, --cells, --imax, --nmax, --mode,\n"
 "                   --set NAME=VALUE, --unset NAME  (output in firmware/)\n"
 "  doctor           check the environment: openocd, compiler, ST-Link and its firmware version\n"
 "  test             self-test of running FOC firmware (loop, interrupts, power, battery,\n"
@@ -50,7 +50,7 @@ msgstr ""
 "  flash FILE.bin   записать прошивку (перед этим резервная копия, после — сверка)\n"
 "  verify FILE.bin  сравнить флеш-память с файлом\n"
 "  profiles         список профилей сборки (варианты ручек) и плат\n"
-"  build PROFILE    собрать прошивку FOC: --board ИМЯ, --cells, --imax, --nmax, --mode,\n"
+"  build PROFILE    собрать прошивку (FOC или Gen2.x): --board ИМЯ, --cells, --imax, --nmax, --mode,\n"
 "                   --set ИМЯ=ЗНАЧ, --unset ИМЯ  (результат в firmware/)\n"
 "  doctor           проверить окружение: openocd, компилятор, ST-Link и версию его прошивки\n"
 "  test             автотест работающей прошивки FOC (цикл, прерывания, питание, батарея,\n"
@@ -132,10 +132,6 @@ msgstr "сравнить флеш с файлом"
 #: hoverflash.py:101
 msgid "list build profiles and boards"
 msgstr "список профилей сборки и плат"
-
-#: hoverflash.py:102
-msgid "build FOC firmware for a profile"
-msgstr "собрать прошивку FOC по профилю"
 
 #: hoverflash.py:104
 msgid "board: name of boards/<name>.toml"
@@ -683,11 +679,11 @@ msgstr "Быстрые опции: "
 msgid ""
 "Build: profile '{profile}' ({title})\n"
 "       board {board}: {board_title} ({how})\n"
-"       FOC {foc} @ {commit}{dirty}"
+"       {fw} {src} @ {commit}{dirty}"
 msgstr ""
 "Сборка: профиль '{profile}' ({title})\n"
 "        плата {board}: {board_title} ({how})\n"
-"        FOC {foc} @ {commit}{dirty}"
+"        {fw} {src} @ {commit}{dirty}"
 
 #: build.py:123
 msgid ""
@@ -714,8 +710,8 @@ msgid "config.h has no '#define {name}' — option not applied"
 msgstr "в config.h нет '#define {name}' — опция не применена"
 
 #: build.py:72
-msgid "FOC sources not found: {path}"
-msgstr "исходники FOC не найдены: {path}"
+msgid "{what} sources not found: {path}"
+msgstr "исходники {what} не найдены: {path}"
 
 #: build.py:108
 msgid "compilation failed:"
@@ -1502,3 +1498,63 @@ msgstr "Одна ручка газа (Холл/потенциометр), тол
 #: profiles.py:39
 msgid "Left sideboard cable: throttle → PA3 (input 2), handle powered from 3.3 V (NOT 15 V!). Input 1 unused."
 msgstr "Левый кабель гироплаты: газ → PA3 (вход 2), питание ручки 3.3 В (НЕ 15 В!). Вход 1 отключён."
+
+#: boards.py:251
+msgid "{board}: a Gen2.x board has only title, mcu, notes and layout; its pins are in the firmware"
+msgstr "{board}: у платы Gen2.x есть только title, mcu, notes и layout; выводы описаны в самой прошивке"
+
+#: boards.py:292
+msgid "{board}: board_custom.h is only for FOC boards"
+msgstr "{board}: board_custom.h бывает только у плат FOC"
+
+#: boards.py:123
+msgid "{board}: layout '{layout}' is not a Gen2.x layout like 2.1.1"
+msgstr "{board}: layout '{layout}' — не разводка Gen2.x вида 2.1.1"
+
+#: boards.py:129
+msgid "{board}: unknown firmware '{fw}'; known: {known}"
+msgstr "{board}: неизвестная прошивка '{fw}'; есть: {known}"
+
+#: build.py:106
+msgid "Gen2.x defines.h: no '#define TARGET' line"
+msgstr "Gen2.x defines.h: нет строки '#define TARGET'"
+
+#: build.py:155
+msgid "Gen2.x layout {layout}"
+msgstr "разводка Gen2.x {layout}"
+
+#: build.py:97
+msgid "Gen2.x target {target} (layout {layout}) is not supported"
+msgstr "цель Gen2.x {target} (разводка {layout}) не поддерживается"
+
+#: build.py:99
+msgid "Gen2.x has no layout {layout} (Inc/defines/defines_2-{t}-{l}.h)"
+msgstr "в Gen2.x нет разводки {layout} (Inc/defines/defines_2-{t}-{l}.h)"
+
+#: build.py:133
+msgid "profile {profile} is for {fw} boards, board {board} needs {bfw}; profiles for it: {fit}"
+msgstr "профиль {profile} — для плат {fw}, плате {board} нужна {bfw}; профили для неё: {fit}"
+
+#: profiles.py:51
+msgid "Split board, MASTER: two potentiometers/hall handles as speed and steering (REMOTE_ADC). Not the cart logic yet"
+msgstr "Раздельная плата, ВЕДУЩАЯ: два потенциометра/Холл-ручки как скорость и руление (REMOTE_ADC). Логики тележки пока нет"
+
+#: profiles.py:53
+msgid "Master-slave header of the master: speed → PA2, steering → PA3, handles powered from 3.3 V of the SWD header (NOT 5/15 V of that header!). The slave is connected to the master's spare UART header PB6/PB7 (TX↔RX crossed). Calibrate the handles before the first ride."
+msgstr "Разъём связи ведущей платы: скорость → PA2, руление → PA3, питание ручек 3.3 В с SWD-разъёма (НЕ 5/15 В этого разъёма!). Ведомая подключается к запасному UART-разъёму ведущей PB6/PB7 (TX↔RX накрест). Перед первой поездкой откалибровать ручки."
+
+#: profiles.py:61
+msgid "Split board, SLAVE: driven by the master over UART"
+msgstr "Раздельная плата, ВЕДОМАЯ: управляется ведущей по UART"
+
+#: profiles.py:62
+msgid "Own master-slave header (PA2/PA3) to the master's spare UART header PB6/PB7, TX↔RX crossed."
+msgstr "Свой разъём связи (PA2/PA3) — к запасному UART-разъёму ведущей PB6/PB7, TX↔RX накрест."
+
+#: hoverflash.py:102
+msgid "build firmware for a profile (FOC or Gen2.x, by the board)"
+msgstr "собрать прошивку по профилю (FOC или Gen2.x, по плате)"
+
+#: hoverflash.py:112
+msgid "Gen2.x sources for split boards (default: the gen2/ submodule)"
+msgstr "исходники Gen2.x для раздельных плат (по умолчанию подмодуль gen2/)"

@@ -1,6 +1,7 @@
-"""FOC build profiles for different control setups.
+"""Build profiles for different control setups.
 
-Each profile: FOC variant + config.h edits.
+Each profile: firmware family (foc — single-board mainboards, gen2 — split boards; must match the
+board file) + FOC variant (foc only) + config.h edits.
   set   — {NAME: value}: lines '#define NAME ...' (commented out too) become
           '#define NAME value'; value "" just enables the flag.
   unset — [NAME, ...]: comment out every '#define NAME'.
@@ -11,6 +12,7 @@ from .i18n import N_
 
 PROFILES = {
     "hovercar": {
+        "firmware": "foc",
         "variant": "VARIANT_HOVERCAR",
         "title": N_("Throttle + brake (hall), reverse by double brake press, braking when the throttle is released"),
         "wiring": N_("Left sideboard cable: brake → PA2 (input 1), throttle → PA3 (input 2), handles powered from 3.3 V (NOT 15 V!)."),
@@ -18,6 +20,7 @@ PROFILES = {
         "unset": ["SIDEBOARD_SERIAL_USART3", "FEEDBACK_SERIAL_USART3", "DUAL_INPUTS"],
     },
     "hovercar-ebrake": {
+        "firmware": "foc",
         "variant": "VARIANT_HOVERCAR",
         "title": N_("Like hovercar, but torque mode + adjustable electric brake when the throttle is released"),
         "wiring": N_("Same as hovercar."),
@@ -26,6 +29,7 @@ PROFILES = {
         "unset": ["SIDEBOARD_SERIAL_USART3", "FEEDBACK_SERIAL_USART3", "DUAL_INPUTS"],
     },
     "bench": {
+        "firmware": "foc",
         "variant": "VARIANT_HOVERCAR",
         "title": N_("BENCH: throttle and hall order are set by the spin command via the debugger, handles are ignored. "
                    "Not for riding"),
@@ -34,11 +38,30 @@ PROFILES = {
         "unset": ["SIDEBOARD_SERIAL_USART3", "FEEDBACK_SERIAL_USART3", "DUAL_INPUTS"],
     },
     "throttle-only": {
+        "firmware": "foc",
         "variant": "VARIANT_ADC",
         "title": N_("Single throttle (hall/potentiometer), forward only, braking on release"),
         "wiring": N_("Left sideboard cable: throttle → PA3 (input 2), handle powered from 3.3 V (NOT 15 V!). Input 1 unused."),
         "set": {"PRI_INPUT1": "0, 0, 0, 4095, 0"},
         "unset": [],
+    },
+    # --- Gen2.x split boards: one board per motor; the master reads the inputs and drives the slave over UART
+    "gen2-master": {
+        "firmware": "gen2",
+        "title": N_("Split board, MASTER: two potentiometers/hall handles as speed and steering (REMOTE_ADC). "
+                   "Not the cart logic yet"),
+        "wiring": N_("Master-slave header of the master: speed → PA2, steering → PA3, handles powered from 3.3 V of the "
+                    "SWD header (NOT 5/15 V of that header!). The slave is connected to the master's spare UART "
+                    "header PB6/PB7 (TX↔RX crossed). Calibrate the handles before the first ride."),
+        "set": {"MASTER": "", "REMOTE_ADC": ""},
+        "unset": ["SINGLE", "REMOTE_DUMMY"],
+    },
+    "gen2-slave": {
+        "firmware": "gen2",
+        "title": N_("Split board, SLAVE: driven by the master over UART"),
+        "wiring": N_("Own master-slave header (PA2/PA3) to the master's spare UART header PB6/PB7, TX↔RX crossed."),
+        "set": {"SLAVE": ""},
+        "unset": ["SINGLE", "REMOTE_DUMMY"],
     },
 }
 

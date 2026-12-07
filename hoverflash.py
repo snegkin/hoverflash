@@ -22,7 +22,7 @@ Commands:
   flash FILE.bin   write firmware (backup before, verify after)
   verify FILE.bin  compare the flash with a file
   profiles         list build profiles (handle setups) and boards
-  build PROFILE    build FOC firmware: --board NAME, --cells, --imax, --nmax, --mode,
+  build PROFILE    build firmware (FOC or Gen2.x): --board NAME, --cells, --imax, --nmax, --mode,
                    --set NAME=VALUE, --unset NAME  (output in firmware/)
   doctor           check the environment: openocd, compiler, ST-Link and its firmware version
   test             self-test of running FOC firmware (loop, interrupts, power, battery,
@@ -99,7 +99,7 @@ def build_parser(cfg: dict) -> argparse.ArgumentParser:
     v = sub.add_parser("verify", help=_("compare the flash with a file"))
     v.add_argument("file", type=existing_file)
     sub.add_parser("profiles", help=_("list build profiles and boards"))
-    bd = sub.add_parser("build", help=_("build FOC firmware for a profile"))
+    bd = sub.add_parser("build", help=_("build firmware for a profile (FOC or Gen2.x, by the board)"))
     bd.add_argument("profile", choices=list(PROFILES))
     bd.add_argument("--board", required=True, help=_("board: name of boards/<name>.toml"))
     bd.add_argument("--legacy-variant", action="store_true",
@@ -107,6 +107,9 @@ def build_parser(cfg: dict) -> argparse.ArgumentParser:
     bd.add_argument("--foc-dir", type=Path,
                     default=Path(cfg["foc_dir"]) if "foc_dir" in cfg else buildmod.DEFAULT_FOC_DIR,
                     help=_("FOC sources (default: the foc/ submodule)"))
+    bd.add_argument("--gen2-dir", type=Path,
+                    default=Path(cfg["gen2_dir"]) if "gen2_dir" in cfg else buildmod.DEFAULT_GEN2_DIR,
+                    help=_("Gen2.x sources for split boards (default: the gen2/ submodule)"))
     bd.add_argument("--cells", type=int, help=_("battery cells (10 = 36 V, 12 = 43 V)"))
     bd.add_argument("--imax", type=int, help=_("max motor current, A"))
     bd.add_argument("--nmax", type=int, help=_("max speed, rpm"))
@@ -187,7 +190,8 @@ def main() -> int:
             k, v = kv.split("=", 1)
             extra[k.strip()] = v.strip()
         try:
-            buildmod.build(args.profile, args.board, foc_dir=args.foc_dir.expanduser(), extra_set=extra,
+            buildmod.build(args.profile, args.board, foc_dir=args.foc_dir.expanduser(),
+                           gen2_dir=args.gen2_dir.expanduser(), extra_set=extra,
                            extra_unset=args.unset, tag=args.tag, legacy_variant=args.legacy_variant)
             return 0
         except buildmod.BuildError as e:

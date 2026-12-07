@@ -2,3 +2,7 @@
 	path = foc
 	url = ../hoverboard-firmware-hack-FOC
 	branch = at32-board-variant
+[submodule "gen2"]
+	path = gen2
+	url = ../Hoverboard-Firmware-Hack-Gen2.x-GD32
+	branch = hoverflash

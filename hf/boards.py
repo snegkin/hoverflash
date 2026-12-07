@@ -1,5 +1,10 @@
 """Board descriptions (boards/<name>.toml) and board_custom.h generation for FOC (BOARD_CUSTOM).
 
+Two firmware families: "foc" — single-board mainboards (STM32F103/GD32F103/AT32F403) with
+hoverboard-firmware-hack-FOC, described pin by pin here; "gen2" — split boards (one board per motor,
+GD32F130 & co) with Hoverboard-Firmware-Hack-Gen2.x-GD32, whose pinouts live in the firmware itself
+(Inc/defines/defines_2-T-L.h): the board file only names the layout.
+
 The board file is the single source of the pinout: build, test/monitor (latch, button),
 identify (pin signature), spin --save and calibrate-battery read/write it.
 The files are written in English regardless of the interface language (comments are static).
@@ -15,6 +20,8 @@ from .i18n import N_, _
 
 BOARDS_DIR = ROOT / "boards"
 PIN_RE = re.compile(r"^P([A-E])(\d{1,2})$")
+LAYOUT_RE = re.compile(r"^2\.(\d+)\.(\d+)(?:\.(\d+))?$")    # Gen2.x layout: 2.TARGET.LAYOUT[.SUB]
+FIRMWARES = ("foc", "gen2")
 # ADC channel by pin (STM32F103/GD32F103/AT32F403, 64-pin package)
 ADC_CHANNEL = {**{f"PA{i}": i for i in range(8)}, "PB0": 8, "PB1": 9, **{f"PC{i}": 10 + i for i in range(6)}}
 
@@ -94,9 +101,9 @@ class BoardError(Exception):
 class Board:
     name: str
     title: str
-    pins: dict[str, str]
-    hall_left: list[str]                 # U, V, W for the left bridge (TIM8)
-    hall_right: list[str]                # U, V, W for the right bridge (TIM1)
+    pins: dict[str, str] = field(default_factory=dict)
+    hall_left: list[str] = field(default_factory=list)    # U, V, W for the left bridge (TIM8)
+    hall_right: list[str] = field(default_factory=list)   # U, V, W for the right bridge (TIM1)
     features: dict[str, bool] = field(default_factory=dict)
     bat_voltage: float = 39.70           # calibration: voltage, V
     bat_adc: int = 1492                  # ... and the ADC reading at it
@@ -105,10 +112,24 @@ class Board:
     mcu: str = ""                        # stm32f1 / gd32f1 / at32f403 — for hints
     variant: int | None = None           # matching FOC BOARD_VARIANT (for comparison)
     notes: str = ""
+    firmware: str = "foc"                # foc / gen2
+    layout: str = ""                     # gen2: layout like 2.1.1 (TARGET 1 = GD32F130, LAYOUT 1)
     path: Path | None = None
+
+    def gen2_layout(self) -> tuple[int, int, int | None]:
+        """(TARGET, LAYOUT, LAYOUT_SUB or None) of a gen2 board."""
+        m = LAYOUT_RE.match(self.layout or "")
+        if not m:
+            raise BoardError(_("{board}: layout '{layout}' is not a Gen2.x layout like 2.1.1").format(board=self.name, layout=self.layout))
+        return int(m.group(1)), int(m.group(2)), (int(m.group(3)) if m.group(3) else None)
 
     # --- validation
     def validate(self) -> None:
+        if self.firmware not in FIRMWARES:
+            raise BoardError(_("{board}: unknown firmware '{fw}'; known: {known}").format(board=self.name, fw=self.firmware, known=", ".join(FIRMWARES)))
+        if self.firmware == "gen2":
+            self.gen2_layout()
+            return
         def pin(p, what):
             if not PIN_RE.match(p or ""):
                 raise BoardError(_("{board}: {what}: '{pin}' is not a pin like PA5/PC13").format(board=self.name, what=what, pin=p))
@@ -163,7 +184,8 @@ def load(name: str) -> Board:
               bat_adc=int(d.get("battery", {}).get("calib_adc", 1492)),
               invert_left=bool(d.get("drive", {}).get("invert_left", False)),
               invert_right=bool(d.get("drive", {}).get("invert_right", False)),
-              mcu=d.get("mcu", ""), variant=d.get("variant"), notes=d.get("notes", ""), path=p)
+              mcu=d.get("mcu", ""), variant=d.get("variant"), notes=d.get("notes", ""),
+              firmware=d.get("firmware", "foc"), layout=str(d.get("layout", "")), path=p)
     b.validate()
     return b
 
@@ -181,6 +203,13 @@ def _q(s: str) -> str:
 
 
 def dumps(b: Board) -> str:
+    if b.firmware == "gen2":
+        out = [f"# Board description for hoverflash (Gen2.x split board). Edit: hoverflash.py board set {b.name} ...",
+               f"title = {_q(b.title)}", f"mcu = {_q(b.mcu)}", 'firmware = "gen2"   # Hoverboard-Firmware-Hack-Gen2.x-GD32',
+               f"layout = {_q(b.layout)}   # Gen2.x layout 2.TARGET.LAYOUT: the pins are in its Inc/defines/defines_2-T-L.h"]
+        if b.notes:
+            out.append(f"notes = {_q(b.notes)}")
+        return "\n".join(out) + "\n"
     out = [f"# Board description for hoverflash (FOC build with BOARD_CUSTOM). Edit: hoverflash.py board set {b.name} ...",
            f"title = {_q(b.title)}", f"mcu = {_q(b.mcu)}"]
     if b.variant is not None:
@@ -218,6 +247,8 @@ def save(b: Board) -> Path:
 def set_value(b: Board, key: str, value: str) -> None:
     """key: latch / pins.latch / hall_left / features.nojtag / battery.calib_adc / invert_left / title ..."""
     k = key.split(".")[-1]
+    if b.firmware == "gen2" and k not in ("title", "mcu", "notes", "layout"):
+        raise BoardError(_("{board}: a Gen2.x board has only title, mcu, notes and layout; its pins are in the firmware").format(board=b.name))
 
     def boolean(v):
         if v.lower() in ("1", "true", "yes", "да", "on"):
@@ -239,7 +270,7 @@ def set_value(b: Board, key: str, value: str) -> None:
         b.bat_adc = int(value)
     elif k in ("invert_left", "invert_right"):
         setattr(b, k, boolean(value))
-    elif k in ("title", "mcu", "notes"):
+    elif k in ("title", "mcu", "notes", "layout"):
         setattr(b, k, value)
     else:
         raise BoardError(_("unknown parameter {key}; known: {known}").format(key=key, known=", ".join(
@@ -257,6 +288,8 @@ def _pin(prefix: str, p: str) -> str:
 
 def header(b: Board) -> str:
     b.validate()
+    if b.firmware != "foc":
+        raise BoardError(_("{board}: board_custom.h is only for FOC boards").format(board=b.name))
     h = [f"// Generated by hoverflash from boards/{b.name}.toml — do not edit, edit the board file instead.",
          f"// {b.title}", "#ifndef BOARD_CUSTOM_H", "#define BOARD_CUSTOM_H", ""]
     for i, c in enumerate("UVW"):
