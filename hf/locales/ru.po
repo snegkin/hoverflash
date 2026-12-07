@@ -24,6 +24,8 @@ msgid ""
 "  build PROFILE    build firmware (FOC or Gen2.x): --board NAME, --cells, --imax, --nmax, --mode,\n"
 "                   --set NAME=VALUE, --unset NAME  (output in firmware/); or build --setup NAME\n"
 "  doctor           check the environment: openocd, compiler, ST-Link and its firmware version\n"
+"  tools install    download the compiler (and openocd, make on Windows) into tools/ — pinned\n"
+"                   xPack builds, checked by sha256; tools list — what is found where\n"
 "  test             self-test of running FOC firmware (loop, interrupts, power, battery,\n"
 "                   current and hall sensors, handles) with error analysis\n"
 "  monitor          live FOC firmware state (--time, --interval)\n"
@@ -57,6 +59,8 @@ msgstr ""
 "  build PROFILE    собрать прошивку (FOC или Gen2.x): --board ИМЯ, --cells, --imax, --nmax, --mode,\n"
 "                   --set ИМЯ=ЗНАЧ, --unset ИМЯ  (результат в firmware/); или build --setup ИМЯ\n"
 "  doctor           проверить окружение: openocd, компилятор, ST-Link и версию его прошивки\n"
+"  tools install    скачать компилятор (и openocd, make на Windows) в tools/ — закреплённые\n"
+"                   сборки xPack, проверка по sha256; tools list — что где найдено\n"
 "  test             автотест работающей прошивки FOC (цикл, прерывания, питание, батарея,\n"
 "                   датчики тока и Холла, ручки) с разбором ошибок\n"
 "  monitor          показывать состояние прошивки FOC на лету (--time, --interval)\n"
@@ -671,10 +675,6 @@ msgstr "Профили:"
 msgid "Boards (boards/*.toml):"
 msgstr "Платы (boards/*.toml):"
 
-#: build.py:75
-msgid "no arm-none-eabi-gcc compiler (sudo apt install gcc-arm-none-eabi)"
-msgstr "нет компилятора arm-none-eabi-gcc (sudo apt install gcc-arm-none-eabi)"
-
 #: build.py:135
 msgid "Quick options: "
 msgstr "Быстрые опции: "
@@ -916,10 +916,6 @@ msgstr "ST-Link на USB"
 #: diag.py:380
 msgid "FOC sources"
 msgstr "Исходники FOC"
-
-#: diag.py:70
-msgid "no arm-none-eabi-nm (sudo apt install binutils-arm-none-eabi)"
-msgstr "нет arm-none-eabi-nm (sudo apt install binutils-arm-none-eabi)"
 
 #: diag.py:202
 msgid "Bat ?"
@@ -1455,10 +1451,6 @@ msgstr "ST-Link не найден"
 msgid "the board does not answer over SWD"
 msgstr "плата не отвечает по SWD"
 
-#: ocd.py:86
-msgid "openocd not found. Install: sudo apt install openocd"
-msgstr "openocd не найден. Установите: sudo apt install openocd"
-
 #: ocd.py:89
 msgid "openocd did not answer in time"
 msgstr "openocd не ответил вовремя"
@@ -1886,3 +1878,71 @@ msgstr "Имя настройки (Enter — {default}): "
 #: setupcmd.py:219
 msgid "  ?"
 msgstr "  ?"
+
+#: hoverflash.py:151
+msgid "external programs: list, or install the pinned xPack builds into tools/"
+msgstr "внешние программы: список или установка закреплённых сборок xPack в tools/"
+
+#: hoverflash.py:153
+msgid "PACKAGE"
+msgstr "ПАКЕТ"
+
+#: hoverflash.py:153
+msgid "gcc, openocd, make (Windows); default: all for this system"
+msgstr "gcc, openocd, make (Windows); по умолчанию — все для этой системы"
+
+#: hoverflash.py:154
+msgid "reinstall even if present"
+msgstr "переустановить, даже если уже есть"
+
+#: hoverflash.py:268
+msgid "Programs ({plat}); tools/ is searched first, then PATH:"
+msgstr "Программы ({plat}); сначала ищутся в tools/, потом в PATH:"
+
+#: diag.py:352
+msgid "   (the compiler and make are needed only for build; git — only to record the firmware commit)"
+msgstr "   (компилятор и make нужны только для build; git — только чтобы записать коммит прошивки)"
+
+#: diag.py:362
+msgid "   Windows: the ST-Link needs the ST driver (STSW-LINK009) or WinUSB set with Zadig, otherwise openocd does not see it"
+msgstr "   Windows: для ST-Link нужен драйвер ST (STSW-LINK009) или WinUSB через Zadig, иначе openocd его не увидит"
+
+#: tools.py:108
+msgid "not found (xcode-select --install)"
+msgstr "не найдено (xcode-select --install)"
+
+#: tools.py:103
+msgid "not found: hoverflash tools install {pkg}"
+msgstr "не найдено: hoverflash tools install {pkg}"
+
+#: tools.py:122
+msgid "{pkg}: no build for {plat}"
+msgstr "{pkg}: нет сборки для {plat}"
+
+#: tools.py:160
+msgid "{pkg}: downloading {url}"
+msgstr "{pkg}: скачиваю {url}"
+
+#: tools.py:185
+msgid "{pkg}: installed in {path}"
+msgstr "{pkg}: установлено в {path}"
+
+#: tools.py:135
+msgid "unsafe path in the archive: {name}"
+msgstr "небезопасный путь в архиве: {name}"
+
+#: tools.py:155
+msgid "unknown package {pkg}; known: {known}"
+msgstr "неизвестный пакет {pkg}; есть: {known}"
+
+#: tools.py:157
+msgid "{pkg}: already installed ({path})"
+msgstr "{pkg}: уже установлено ({path})"
+
+#: tools.py:175
+msgid "{pkg}: checksum mismatch, the download is damaged or replaced — not installed"
+msgstr "{pkg}: контрольная сумма не совпала, загрузка повреждена или подменена — не установлено"
+
+#: tools.py:180
+msgid "{pkg}: unexpected archive layout"
+msgstr "{pkg}: неожиданное содержимое архива"

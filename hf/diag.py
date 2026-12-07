@@ -5,14 +5,14 @@ The core is NOT halted — variables are read on the fly through the debug port,
 
 import json
 import re
-import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import FIRMWARE_DIR, log, ocd
+from . import FIRMWARE_DIR, ROOT, log, ocd, tools
 from . import elf as elfmod
 from .chip import Chip
 from .errors import decode_errcode
@@ -72,7 +72,11 @@ def symbols(elf: Path) -> dict[str, int]:
 def record_flash(chip: Chip, fw: Path) -> None:
     db = json.loads(FLASHED_DB.read_text()) if FLASHED_DB.exists() else {}
     elf = fw.with_suffix(".elf")
-    db[chip.uid or "unknown"] = {"bin": str(fw), "elf": str(elf) if elf.exists() else None,
+    def rel(p: Path) -> str:          # inside the hoverflash folder: relative, so the folder can be moved
+        p = p.resolve()
+        return p.relative_to(ROOT).as_posix() if ROOT in p.parents else str(p)
+
+    db[chip.uid or "unknown"] = {"bin": rel(fw), "elf": rel(elf) if elf.exists() else None,
                                  "family": chip.family, "date": time.strftime("%Y-%m-%d %H:%M:%S")}
     FLASHED_DB.parent.mkdir(parents=True, exist_ok=True)
     FLASHED_DB.write_text(json.dumps(db, ensure_ascii=False, indent=2))
@@ -86,6 +90,8 @@ def find_elf(chip: Chip, elf: Path | None) -> tuple[Path, dict]:
             raise SystemExit(_("I do not know which firmware this board runs. Flash it with hoverflash flash "
                                "(a file from firmware/), check it with verify, or pass --elf PATH.elf"))
         elf = Path(rec["elf"])
+        if not elf.is_absolute():
+            elf = ROOT / elf
     if not elf.exists():
         raise SystemExit(_("ELF not found: {path}").format(path=elf))
     meta_path = elf.with_suffix(".json")
@@ -340,17 +346,22 @@ def doctor() -> int:
         if not good and critical:
             ok = False
 
-    for tool, pkg in (("openocd", "openocd"), ("arm-none-eabi-gcc", "gcc-arm-none-eabi"),
-                      ("arm-none-eabi-nm", "binutils-arm-none-eabi"), ("make", "make"), ("git", "git")):
-        p = shutil.which(tool)
-        item(bool(p), tool, p or _("not found (sudo apt install {pkg})").format(pkg=pkg), critical=tool in ("openocd",))
-    try:
-        lsusb = subprocess.run(["lsusb"], capture_output=True, text=True).stdout
-    except FileNotFoundError:
-        lsusb = ""
-    st = [l for l in lsusb.splitlines() if "0483:" in l]
-    item(bool(st), _("ST-Link on USB"), st[0].split("ID ")[-1] if st else _("not found"))
-    if st:
+    for tool in ("openocd", "arm-none-eabi-gcc", "make", "git"):
+        p = tools.which(tool)
+        item(bool(p), tool, p or tools.hint(tool), critical=tool == "openocd")
+    log.info(_("   (the compiler and make are needed only for build; git — only to record the firmware commit)"))
+    st = None
+    if sys.platform == "linux":
+        try:
+            lsusb = subprocess.run(["lsusb"], capture_output=True, text=True).stdout
+            st = [l for l in lsusb.splitlines() if "0483:" in l]
+            item(bool(st), _("ST-Link on USB"), st[0].split("ID ")[-1] if st else _("not found"))
+        except FileNotFoundError:
+            st = None
+    elif sys.platform == "win32":
+        log.info(_("   Windows: the ST-Link needs the ST driver (STSW-LINK009) or WinUSB set with Zadig, "
+                   "otherwise openocd does not see it"))
+    if st is None or st:
         try:
             r = ocd.run("echo @@OK=1\n")
             ver = r.get("_STLINK")

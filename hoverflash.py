@@ -27,6 +27,8 @@ Commands:
   build PROFILE    build firmware (FOC or Gen2.x): --board NAME, --cells, --imax, --nmax, --mode,
                    --set NAME=VALUE, --unset NAME  (output in firmware/); or build --setup NAME
   doctor           check the environment: openocd, compiler, ST-Link and its firmware version
+  tools install    download the compiler (and openocd, make on Windows) into tools/ — pinned
+                   xPack builds, checked by sha256; tools list — what is found where
   test             self-test of running FOC firmware (loop, interrupts, power, battery,
                    current and hall sensors, handles) with error analysis
   monitor          live FOC firmware state (--time, --interval)
@@ -146,6 +148,10 @@ def build_parser(cfg: dict) -> argparse.ArgumentParser:
     co.add_argument("key", nargs="?", choices=list(config.KEYS))
     co.add_argument("value", nargs="?")
     sub.add_parser("doctor", help=_("check the environment and ST-Link"))
+    tl = sub.add_parser("tools", help=_("external programs: list, or install the pinned xPack builds into tools/"))
+    tl.add_argument("action", choices=["list", "install"])
+    tl.add_argument("packages", nargs="*", metavar=_("PACKAGE"), help=_("gcc, openocd, make (Windows); default: all for this system"))
+    tl.add_argument("--force", action="store_true", help=_("reinstall even if present"))
     ex = sub.add_parser("explain", help=_("analyse a log"))
     ex.add_argument("logfile", nargs="?", type=existing_file)
     t = sub.add_parser("test", help=_("self-test of running FOC firmware"))
@@ -172,7 +178,7 @@ def main() -> int:
     i18n.setup(_pre_lang(sys.argv[1:], cfg))
     # imported after the language is set: some modules build translated tables at import time
     from hf import bench, boardcmd, boards as boardsmod, build as buildmod, chip as chipmod, diag, identify, log, ocd
-    from hf import setupcmd
+    from hf import setupcmd, tools
 
     args = build_parser(cfg).parse_args()
     log.setup(args.cmd, args.verbose)
@@ -257,6 +263,18 @@ def main() -> int:
             return 1
     if args.cmd == "doctor":
         return diag.doctor()
+    if args.cmd == "tools":
+        if args.action == "list":
+            log.info(_("Programs ({plat}); tools/ is searched first, then PATH:").format(plat=tools.plat()))
+            for key, ver, path in tools.status():
+                log.info(f"  {key:8} xPack {ver:12} {path or tools.hint(tools.PACKAGES[key]['provides'][0])}")
+            return 0
+        try:
+            tools.install(args.packages or tools.needed(), force=args.force)
+            return 0
+        except (tools.ToolsError, OSError) as e:
+            log.error(str(e))
+            return 1
     if args.cmd == "board":
         try:
             return boardcmd.cmd_board(args.action, args.name, args.kv, args.base)

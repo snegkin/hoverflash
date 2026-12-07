@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import log
+from . import log, tools
 from .errors import explain
 from .i18n import _
 
@@ -61,7 +61,7 @@ class BoardNotFound(OpenOCDError):
 
 
 def tcl_path(p: Path) -> str:
-    return "{" + str(p) + "}"
+    return "{" + Path(p).as_posix() + "}"
 
 
 def last_log() -> str:
@@ -80,10 +80,10 @@ def run(tcl_body: str, speed_khz: int = 1000, timeout: int = 240, helpers: bool 
         path = f.name
     log.debug("---- openocd tcl ----\n" + script.strip())
     try:
-        proc = subprocess.run(["openocd", *OPENOCD_BASE, "-f", path],
+        proc = subprocess.run([tools.which("openocd") or "openocd", *OPENOCD_BASE, "-f", Path(path).as_posix()],
                               capture_output=True, text=True, timeout=timeout)
     except FileNotFoundError:
-        raise OpenOCDError(_("openocd not found. Install: sudo apt install openocd"))
+        raise OpenOCDError("openocd: " + tools.hint("openocd"))
     except subprocess.TimeoutExpired as e:
         txt = (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
         raise OpenOCDError(_("openocd did not answer in time"), txt)

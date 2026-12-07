@@ -11,7 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import FIRMWARE_DIR, log
+from . import FIRMWARE_DIR, log, tools
 from . import boards as boardsmod
 from . import ROOT
 from .i18n import _
@@ -67,7 +67,10 @@ def _check_src(path: Path, marker: str, what: str, default: Path) -> None:
 
 def _make(src: Path, cmd: list[str]) -> None:
     log.debug("$ " + " ".join(cmd))
-    proc = subprocess.run(cmd, cwd=src, capture_output=True, text=True)
+    make = tools.which("make")
+    if not make:
+        raise BuildError("make: " + tools.hint("make"))
+    proc = subprocess.run([make, *cmd[1:]], cwd=src, capture_output=True, text=True, env=tools.env())
     log.debug(proc.stdout[-4000:] + proc.stderr[-4000:])
     if proc.returncode != 0:
         errs = [l for l in (proc.stdout + proc.stderr).splitlines()
@@ -140,8 +143,8 @@ def build(profile: str, board: str, *, foc_dir: Path = DEFAULT_FOC_DIR, gen2_dir
         _check_src(foc_dir, "Makefile", "FOC", ROOT / "foc")
     else:
         _check_src(gen2_dir, GEN2_SUBDIR + "/Makefile", "Gen2.x", ROOT / "gen2")
-    if not shutil.which("arm-none-eabi-gcc"):
-        raise BuildError(_("no arm-none-eabi-gcc compiler (sudo apt install gcc-arm-none-eabi)"))
+    if not tools.which("arm-none-eabi-gcc"):
+        raise BuildError("arm-none-eabi-gcc: " + tools.hint("arm-none-eabi-gcc"))
 
     sets = dict(prof["set"], **(boardsmod.build_defines(brd) if fw == "foc" else {}), **(extra_set or {}))
     unsets = list(prof["unset"]) + list(extra_unset or [])
