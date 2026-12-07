@@ -175,7 +175,7 @@ def load(name: str) -> Board:
     p = path_of(name)
     if not p.exists():
         raise BoardError(_("no board description {name} ({path}); known: {known}").format(name=name, path=p, known=", ".join(names()) or "—"))
-    d = tomllib.loads(p.read_text())
+    d = tomllib.loads(p.read_text(encoding="utf-8"))
     pins = dict(d.get("pins", {}))
     hl, hr = pins.pop("hall_left", []), pins.pop("hall_right", [])
     b = Board(name=name, title=d.get("title", name), pins=pins, hall_left=list(hl), hall_right=list(hr),
@@ -237,7 +237,7 @@ def save(b: Board) -> Path:
     b.validate()
     p = path_of(b.name)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(dumps(b))
+    p.write_text(dumps(b), encoding="utf-8")
     b.path = p
     return p
 

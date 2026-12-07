@@ -11,8 +11,10 @@ from .i18n import N_, _
 RULES = [
     (r"Could not open USB device|access error|LIBUSB_ERROR_ACCESS",
      N_("No USB access to the ST-Link."),
-     N_("Install the udev rules (stlink-tools/openocd package) and replug the adapter, "
-        "or run: sudo udevadm control --reload-rules && sudo udevadm trigger")),
+     N_("Linux: install the udev rules and replug the adapter — from the release: "
+        "sudo cp tools/xpack-openocd-*/openocd/contrib/60-openocd.rules /etc/udev/rules.d/ && "
+        "sudo udevadm control --reload-rules (the openocd package installs them too). "
+        "Windows: the ST-Link driver (STSW-LINK009) or WinUSB via Zadig.")),
     (r"open failed|No ST-?Link|unable to open .*stlink|Error: no device found",
      N_("ST-Link not found."),
      N_("Check the adapter USB cable (lsusb | grep 0483).")),

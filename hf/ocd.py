@@ -75,13 +75,13 @@ def run(tcl_body: str, speed_khz: int = 1000, timeout: int = 240, helpers: bool 
     """Run Tcl in openocd. Lines '@@KEY=VALUE' are returned as a dict."""
     global _last_log
     script = f"adapter speed {speed_khz}\ninit\n{TCL_HELPERS if helpers else ''}\n{tcl_body}\nexit\n"
-    with tempfile.NamedTemporaryFile("w", suffix=".tcl", delete=False) as f:
+    with tempfile.NamedTemporaryFile("w", suffix=".tcl", delete=False, encoding="utf-8") as f:
         f.write(script)
         path = f.name
     log.debug("---- openocd tcl ----\n" + script.strip())
     try:
         proc = subprocess.run([tools.which("openocd") or "openocd", *OPENOCD_BASE, "-f", Path(path).as_posix()],
-                              capture_output=True, text=True, timeout=timeout)
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except FileNotFoundError:
         raise OpenOCDError("openocd: " + tools.hint("openocd"))
     except subprocess.TimeoutExpired as e:

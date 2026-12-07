@@ -1145,10 +1145,6 @@ msgstr "мотор не вращается при подаче напряжен�
 msgid "No USB access to the ST-Link."
 msgstr "Нет доступа к ST-Link по USB."
 
-#: errors.py:14
-msgid "Install the udev rules (stlink-tools/openocd package) and replug the adapter, or run: sudo udevadm control --reload-rules && sudo udevadm trigger"
-msgstr "Установите udev-правила (пакет stlink-tools/openocd) и переподключите адаптер, либо выполните: sudo udevadm control --reload-rules && sudo udevadm trigger"
-
 #: errors.py:17
 msgid "ST-Link not found."
 msgstr "ST-Link не найден."
@@ -1946,3 +1942,7 @@ msgstr "{pkg}: контрольная сумма не совпала, загру
 #: tools.py:180
 msgid "{pkg}: unexpected archive layout"
 msgstr "{pkg}: неожиданное содержимое архива"
+
+#: errors.py:14
+msgid "Linux: install the udev rules and replug the adapter — from the release: sudo cp tools/xpack-openocd-*/openocd/contrib/60-openocd.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules (the openocd package installs them too). Windows: the ST-Link driver (STSW-LINK009) or WinUSB via Zadig."
+msgstr "Linux: установите udev-правила и переподключите адаптер — из релиза: sudo cp tools/xpack-openocd-*/openocd/contrib/60-openocd.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules (пакет openocd ставит их сам). Windows: драйвер ST-Link (STSW-LINK009) или WinUSB через Zadig."

@@ -56,7 +56,7 @@ def load(name: str) -> Setup:
     p = path_of(name)
     if not p.exists():
         raise SetupError(_("no setup {name} ({path}); known: {known}").format(name=name, path=p, known=", ".join(names()) or "—"))
-    d = tomllib.loads(p.read_text())
+    d = tomllib.loads(p.read_text(encoding="utf-8"))
     try:
         s = Setup(name, d["board"], d["profile"])
     except KeyError as e:
@@ -92,7 +92,7 @@ def dumps(s: Setup) -> str:
 def save(s: Setup) -> Path:
     p = path_of(s.name)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(dumps(s))
+    p.write_text(dumps(s), encoding="utf-8")
     return p
 
 

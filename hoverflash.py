@@ -174,6 +174,11 @@ def _pre_lang(argv: list[str], cfg: dict) -> str:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):     # Windows pipes default to cp1252: Cyrillic and ✔ would fail
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     cfg = config.load()
     i18n.setup(_pre_lang(sys.argv[1:], cfg))
     # imported after the language is set: some modules build translated tables at import time

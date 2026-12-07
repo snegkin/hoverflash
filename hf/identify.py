@@ -169,7 +169,7 @@ def identify(chip: Chip) -> int:
     out = LOG_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}_identify_{chip.uid or 'nouid'}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"chip": chip.name, "uid": chip.uid, "regs": {k: f"0x{v:08x}" for k, v in b.regs.items()},
-                               "adc_channels": sorted(b.adc_channels)}, indent=2))
+                               "adc_channels": sorted(b.adc_channels)}, indent=2), encoding="utf-8")
     log.debug(f"registers saved: {out}")
 
     if b.blank():

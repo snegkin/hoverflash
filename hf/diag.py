@@ -70,7 +70,7 @@ def symbols(elf: Path) -> dict[str, int]:
 
 
 def record_flash(chip: Chip, fw: Path) -> None:
-    db = json.loads(FLASHED_DB.read_text()) if FLASHED_DB.exists() else {}
+    db = json.loads(FLASHED_DB.read_text(encoding="utf-8")) if FLASHED_DB.exists() else {}
     elf = fw.with_suffix(".elf")
     def rel(p: Path) -> str:          # inside the hoverflash folder: relative, so the folder can be moved
         p = p.resolve()
@@ -79,12 +79,12 @@ def record_flash(chip: Chip, fw: Path) -> None:
     db[chip.uid or "unknown"] = {"bin": rel(fw), "elf": rel(elf) if elf.exists() else None,
                                  "family": chip.family, "date": time.strftime("%Y-%m-%d %H:%M:%S")}
     FLASHED_DB.parent.mkdir(parents=True, exist_ok=True)
-    FLASHED_DB.write_text(json.dumps(db, ensure_ascii=False, indent=2))
+    FLASHED_DB.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def find_elf(chip: Chip, elf: Path | None) -> tuple[Path, dict]:
     if elf is None:
-        db = json.loads(FLASHED_DB.read_text()) if FLASHED_DB.exists() else {}
+        db = json.loads(FLASHED_DB.read_text(encoding="utf-8")) if FLASHED_DB.exists() else {}
         rec = db.get(chip.uid or "unknown")
         if not rec or not rec.get("elf"):
             raise SystemExit(_("I do not know which firmware this board runs. Flash it with hoverflash flash "
@@ -95,7 +95,7 @@ def find_elf(chip: Chip, elf: Path | None) -> tuple[Path, dict]:
     if not elf.exists():
         raise SystemExit(_("ELF not found: {path}").format(path=elf))
     meta_path = elf.with_suffix(".json")
-    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
     return elf, meta
 
 
@@ -353,7 +353,7 @@ def doctor() -> int:
     st = None
     if sys.platform == "linux":
         try:
-            lsusb = subprocess.run(["lsusb"], capture_output=True, text=True).stdout
+            lsusb = subprocess.run(["lsusb"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
             st = [l for l in lsusb.splitlines() if "0483:" in l]
             item(bool(st), _("ST-Link on USB"), st[0].split("ID ")[-1] if st else _("not found"))
         except FileNotFoundError:

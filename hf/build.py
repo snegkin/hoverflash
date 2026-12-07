@@ -30,7 +30,7 @@ class BuildError(Exception):
 
 def _git(src: Path, *args: str) -> str:
     try:
-        return subprocess.run(["git", "-C", str(src), *args], capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run(["git", "-C", str(src), *args], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout.strip()
     except (subprocess.CalledProcessError, FileNotFoundError):
         return ""
 
@@ -59,6 +59,12 @@ def apply_config(cfg: str, variant: str, sets: dict, unsets: list) -> str:
     return cfg
 
 
+def _release_commit(src: Path) -> str:
+    """Release folders have no .git: the commit is written by scripts/build_release.py."""
+    f = src / ".hoverflash-commit"
+    return f.read_text(encoding="utf-8").strip() if f.exists() else ""
+
+
 def _check_src(path: Path, marker: str, what: str, default: Path) -> None:
     if not (path / marker).is_file():
         raise BuildError(_("{what} sources not found: {path}").format(what=what, path=path)
@@ -70,7 +76,7 @@ def _make(src: Path, cmd: list[str]) -> None:
     make = tools.which("make")
     if not make:
         raise BuildError("make: " + tools.hint("make"))
-    proc = subprocess.run([make, *cmd[1:]], cwd=src, capture_output=True, text=True, env=tools.env())
+    proc = subprocess.run([make, *cmd[1:]], cwd=src, capture_output=True, text=True, encoding="utf-8", errors="replace", env=tools.env())
     log.debug(proc.stdout[-4000:] + proc.stderr[-4000:])
     if proc.returncode != 0:
         errs = [l for l in (proc.stdout + proc.stderr).splitlines()
@@ -80,11 +86,11 @@ def _make(src: Path, cmd: list[str]) -> None:
 
 def _compile_foc(src: Path, brd, prof: dict, sets: dict, unsets: list, legacy_variant: bool, jobs: int) -> tuple[Path, Path]:
     cfg_path = src / "Inc" / "config.h"
-    cfg_path.write_text(apply_config(cfg_path.read_text(), prof["variant"], sets, unsets))
+    cfg_path.write_text(apply_config(cfg_path.read_text(encoding="utf-8"), prof["variant"], sets, unsets))
     if legacy_variant:
         board_def = f"-DBOARD_VARIANT={brd.variant}"
     else:
-        (src / "Inc" / "board_custom.h").write_text(boardsmod.header(brd))
+        (src / "Inc" / "board_custom.h").write_text(boardsmod.header(brd), encoding="utf-8")
         board_def = "-DBOARD_CUSTOM"
     _make(src, ["make", f"-j{jobs}", "BUILD_DIR=build", f"VARIANT={prof['variant']}",
                 f"C_DEFS=-DUSE_HAL_DRIVER -DSTM32F103xE {board_def}"])
@@ -104,13 +110,13 @@ def _compile_gen2(src: Path, brd, sets: dict, unsets: list, jobs: int) -> tuple[
     # TARGET: the Makefile greps it from defines.h; LAYOUT[_SUB]: config.h
     dpath = src / "Inc" / "defines.h"
     dtext, n = re.subn(r"^(\s*)#define\s+TARGET\s+\d+", lambda m: f"{m.group(1)}#define TARGET {target}",
-                       dpath.read_text(), count=1, flags=re.M)
+                       dpath.read_text(encoding="utf-8"), count=1, flags=re.M)
     if n != 1:
         raise BuildError(_("Gen2.x defines.h: no '#define TARGET' line"))
-    dpath.write_text(dtext)
+    dpath.write_text(dtext, encoding="utf-8")
     sets = dict(sets, LAYOUT=str(layout), **({"LAYOUT_SUB": str(sub)} if sub is not None else {}))
     cfg_path = src / "Inc" / "config.h"
-    cfg_path.write_text(apply_config(cfg_path.read_text(), "", sets, unsets))
+    cfg_path.write_text(apply_config(cfg_path.read_text(encoding="utf-8"), "", sets, unsets))
     _make(src, ["make", f"-j{jobs}"])
     name = GEN2_TARGETS[target]
     return src / "build" / f"{name}.bin", src / "build" / f"{name}.elf"
@@ -149,7 +155,7 @@ def build(profile: str, board: str, *, foc_dir: Path = DEFAULT_FOC_DIR, gen2_dir
     sets = dict(prof["set"], **(boardsmod.build_defines(brd) if fw == "foc" else {}), **(extra_set or {}))
     unsets = list(prof["unset"]) + list(extra_unset or [])
 
-    commit = _git(src_dir, "rev-parse", "--short", "HEAD") or "unknown"
+    commit = _git(src_dir, "rev-parse", "--short", "HEAD") or _release_commit(src_dir) or "unknown"
     dirty = bool(_git(src_dir, "status", "--porcelain", "--untracked-files=no"))
     name = f"{profile}_{board}" + (f"_{tag}" if tag else "")
     if fw == "foc":
@@ -189,7 +195,7 @@ def build(profile: str, board: str, *, foc_dir: Path = DEFAULT_FOC_DIR, gen2_dir
                      "foc_dir": str(foc_dir), "foc_commit": commit, "foc_dirty": dirty})
     else:
         meta.update({"layout": brd.layout})
-    (FIRMWARE_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
+    (FIRMWARE_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     log.info(_("Done: {path} ({size} bytes)\n  Wiring: {wiring}").format(
         path=out_bin, size=meta["size"], wiring=_(prof["wiring"])))
     return out_bin
