@@ -31,6 +31,17 @@ class DiagnoseTest(unittest.TestCase):
     def test_no_current(self):
         self.assertEqual(self.v(pulse(0, 0.01, 0.02)), "no_current")
 
+    def test_overspeed_spike_is_jerky(self):
+        # как VUW на AT32: всплеск до предела при среднем -22 ±31
+        self.assertEqual(self.v(pulse(lambda i: -76 if i == 10 else (-50 if i in (11, 12) else 0), 0.3, 0.2),
+                                "overspeed"), "jerky")
+
+    def test_hall_invalid(self):
+        sm = pulse(lambda i: -70 if i % 3 == 0 else 0, 0.3, 0.2)
+        for i, x in enumerate(sm):
+            x.hall = 0 if i % 2 else 4
+        self.assertEqual(self.v(sm, "overspeed"), "hall_invalid")
+
     def test_not_enabled(self):
         self.assertEqual(_diagnose(pulse(0, 0, 0), False, "", 0).verdict, "not_enabled")
 

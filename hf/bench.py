@@ -166,10 +166,15 @@ def _diagnose(samples: list[Sample], enabled: bool, stop: str, stop_t: float) ->
     moving = [x for x in rpm if abs(x) > STALL_RPM]
     same_sign = max(sum(x > 0 for x in moving), sum(x < 0 for x in moving)) / len(moving) if moving else 0
 
-    if r.errs and stop != "stall":
+    bad_hall = sorted({s.hall for s in samples if s.hall in (0, 7)})
+    if bad_hall:
+        r.verdict = "hall_invalid"
+        r.text = (f"недопустимое состояние Холлов {', '.join(f'{h:03b}' for h in bad_hall)} — линия Холла "
+                  "не на том выводе, оборвана или нет питания датчиков; обороты недостоверны")
+    elif r.errs and stop != "stall":
         r.verdict = "error"
         r.text = "ошибка мотора: " + "; ".join(d for e in r.errs for d in decode_errcode(e))
-    elif stop == "overspeed" or (abs(r.rpm) >= 10 and same_sign >= 0.8 and r.jitter < 0.5 * abs(r.rpm)):
+    elif (abs(r.rpm) >= 10 or stop == "overspeed") and same_sign >= 0.8 and r.jitter < 0.5 * max(abs(r.rpm), 1):
         r.verdict = "spinning"
         r.text = "крутится ровно" + (" (остановлен по пределу оборотов)" if stop == "overspeed" else "")
     elif moving and (same_sign < 0.8 or r.jitter >= 0.5 * max(abs(r.rpm), 1)):
@@ -178,7 +183,8 @@ def _diagnose(samples: list[Sample], enabled: bool, stop: str, stop_t: float) ->
         r.verdict, r.text = "no_current", ("тока почти нет: фазы не подключены, мост не работает "
                                            "или газа мало, чтобы стронуть колесо")
     elif iq * pwm_sign > 0 and abs(iq) >= abs(idd):
-        r.verdict, r.text = "held", "момент есть, вращения нет — колесо удерживается или заклинило"
+        r.verdict, r.text = "held", ("момент есть, вращения нет — удерживается, заклинило "
+                                     "или порядок Холлов сдвинут")
     else:
         r.verdict, r.text = "wrong_halls", ("ток есть, но не создаёт момент в нужную сторону — "
                                             "неверный порядок Холлов")
