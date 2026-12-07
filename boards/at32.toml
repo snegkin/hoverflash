@@ -1,30 +1,30 @@
-# Описание платы для hoverflash (сборка FOC с BOARD_CUSTOM). Правка: hoverflash.py board set at32 ...
-title = "AT32F403 (самоподхват PC9, активная пищалка PA15, светодиод PC14)"
+# Board description for hoverflash (FOC build with BOARD_CUSTOM). Edit: hoverflash.py board set at32 ...
+title = "AT32F403 (latch PC9, active buzzer PA15, no LED)"
 mcu = "at32f403"
-variant = 2   # соответствующий BOARD_VARIANT FOC (сверка сборки)
-notes = "2026-12-07: моторы проверены на стенде (длинный кабель Холлов — левый мост), батарея 1517 при 38.00 В"
+variant = 2   # matching FOC BOARD_VARIANT (build comparison)
+notes = "2026-12-07: motors verified on the bench (long hall cable = left bridge), battery 1517 at 38.00 V"
 
 [pins]
-latch      = "PC9"     # самоподхват питания (выход, 1 = держать)
-button     = "PA1"     # кнопка питания (вход, 1 = нажата)
-buzzer     = "PA15"    # пищалка (выход)
-led        = "PC14"    # светодиод (выход; если нет — любой свободный вывод)
-charger    = "PA12"    # вход зарядки (с подтяжкой)
-vbat       = "PC2"     # напряжение батареи (АЦП)
-dc_left    = "PC0"     # ток звена левого моста (АЦП)
-dc_right   = "PC1"     # ток звена правого моста (АЦП)
-hall_left  = ["PB3", "PB4", "PB5"]   # U, V, W — левый мост (TIM8)
-hall_right = ["PC10", "PC11", "PC12"]   # U, V, W — правый мост (TIM1)
+latch      = "PC9"     # power latch (output, 1 = hold)
+button     = "PA1"     # power button (input, 1 = pressed)
+buzzer     = "PA15"    # buzzer (output)
+led        = "PC14"    # LED (output; if none, any free pin)
+charger    = "PA12"    # charger input (pulled up)
+vbat       = "PC2"     # battery voltage (ADC)
+dc_left    = "PC0"     # left bridge DC link current (ADC)
+dc_right   = "PC1"     # right bridge DC link current (ADC)
+hall_left  = ["PB3", "PB4", "PB5"]   # U, V, W — left bridge (TIM8)
+hall_right = ["PC10", "PC11", "PC12"]   # U, V, W — right bridge (TIM1)
 
 [features]
-nojtag                 = true   # выводы JTAG (PA15, PB3, PB4) как обычные GPIO, SWD остаётся
-buzzer_active          = true   # активная пищалка (свой генератор): подавать уровень, а не меандр
-cur_calib_zero_vector  = true   # калибровать ток покоя при включённом мосте (AT32: иначе фантомный ток)
+nojtag                 = true   # JTAG pins (PA15, PB3, PB4) as plain GPIO, SWD kept
+buzzer_active          = true   # active buzzer (own oscillator): drive a level, not a square wave
+cur_calib_zero_vector  = true   # calibrate current offsets with the bridge on (AT32: phantom current otherwise)
 
-[battery]   # калибровка: hoverflash.py calibrate-battery --volts V
+[battery]   # calibration: hoverflash.py calibrate-battery --volts V
 calib_voltage = 38.00
 calib_adc     = 1517
 
-[drive]     # направление: при газе вперёд левое колесо снаружи против часовой, правое по часовой
+[drive]     # direction: forward throttle turns the left wheel counter-clockwise seen from outside, the right one clockwise
 invert_left  = false
 invert_right = false
