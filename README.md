@@ -1,143 +1,212 @@
 # hoverflash
 
-Прошивка, сборка и диагностика плат гироскутеров (одноплатных) через ST-Link + OpenOCD.
-Прошивка — [hoverboard-firmware-hack-FOC](https://github.com/EFeru/hoverboard-firmware-hack-FOC),
-локальная ветка `at32-board-variant`: платы AT32F403 и GD32 с другой разводкой, сборка по файлу
-платы (`-DBOARD_CUSTOM` + сгенерированный `board_custom.h`), стендовый режим `BENCH_CMD`.
+[Русская версия](README.ru.md)
 
-## Поддерживаемые платы
+Flashing, firmware builds and diagnostics for single-board hoverboard mainboards over ST-Link + OpenOCD.
+The firmware is [hoverboard-firmware-hack-FOC](https://github.com/EFeru/hoverboard-firmware-hack-FOC);
+the `foc/` submodule is a fork with the `at32-board-variant` branch, which adds:
 
-Каждая плата описана файлом `boards/<имя>.toml`: выводы (самоподхват, кнопка, пищалка, светодиод,
-зарядка, батарея, токи звена), Холлы обоих мостов, особенности МК, калибровка батареи, направление
-колёс. `build --board ИМЯ` собирает FOC по этому файлу. `--legacy-variant` — по старому
-BOARD_VARIANT (для известных плат сборки побайтно совпадают).
+- AT32F403 boards and a GD32F103 board with a different pinout;
+- builds from a board description file (`-DBOARD_CUSTOM` + a generated `board_custom.h`);
+- a bench mode (`BENCH_CMD`): the debugger drives the throttle for the first motor runs, no handles needed.
 
-```
-./hoverflash.py board list                       # известные платы
-./hoverflash.py board show at32                  # описание
-./hoverflash.py board new myboard --from gd32b latch=PC13 buzzer=PC15   # новая плата
-./hoverflash.py board set myboard hall_left=PB5,PB6,PB7 invert_left=true
-./hoverflash.py board header myboard             # что получит компилятор
-./hoverflash.py calibrate-battery --volts 38.0   # у работающей FOC, напряжение по ЛБП/мультиметру
-./hoverflash.py spin --motor L --search --save   # найденный порядок Холлов — в файл платы
-```
+The interface is English by default; Russian: `--lang ru` or `./hoverflash.py config lang ru`.
 
-После `board set`, `calibrate-battery` и `--save` прошивку надо пересобрать и прошить.
+> **Safety.** A hoverboard mainboard drives motors of several hundred watts. Do the first runs with the
+> wheels in the air and a current-limited bench power supply. No warranty (GPLv3).
 
-Где что на каждой плате (разъёмы, SWD, пищалка, светодиод, ключи, что проверено) —
-`boards/<имя>.md`: [stm32](boards/stm32.md), [at32](boards/at32.md), [gd32b](boards/gd32b.md),
-[gd32](boards/gd32.md), [alt1](boards/alt1.md).
-
-| Плата | МК | BOARD_VARIANT | Особенности |
-|---|---|---|---|
-| stm32 | STM32F103RCT6 | 0 | заводская прошивка обычно защищена от чтения → `unlock`; моторы проверены на стенде (Холлы стандартные) |
-| gd32  | GD32F103RCT6  | 0 | та же разводка, что stm32; SWD IDCODE 0x2ba01477 |
-| at32  | AT32F403 (Cortex-M4) | 2 | самоподхват PC9, активная пищалка PA15, светодиод PC14; Холлы длинного кабеля PB3/PB4/PB5 (не PB5-7!), короткого PC10-12; ток покоя датчиков калибруется при включённом мосте; флеш пишется через регистры (openocd не знает AT32) |
-| gd32b | GD32F103RCT6, другая разводка | 3 | самоподхват PC13, кнопка PC14, пищалка PC15, батарея PC0, Холлы PB6-8 и PC9/PC10/PA12, ток звена PA1/PC2. `probe` не отличает её от gd32 — плату указывать явно (`--board gd32b`). Порядок Холлов найден на стенде (`spin --search`) и проверен с моторами: длинный кабель Холлов — левый мост, короткий — правый. SWD-разъём: GND, 3V3, SWDIO, SWCLK (квадратная площадка) |
-
-## Требования
+## Install
 
 ```
 sudo apt install openocd gcc-arm-none-eabi binutils-arm-none-eabi make git
+git clone --recursive <this repository>
+cd hoverflash && ./hoverflash.py doctor
 ```
-ST-Link с актуальной прошивкой (`./hoverflash.py doctor` покажет версию; клон с V2J28 не мог
-читать память МК — помогло обновление утилитой ST STSW-LINK007).
 
-## Подключение
+An ST-Link with up-to-date firmware: `doctor` shows its version. A clone with V2J28 could not read
+the MCU memory; updating it with ST STSW-LINK007 fixed that.
 
-SWD-разъём платы, сверху вниз обычно: **3V3, SWCLK, GND, SWDIO**. Подключать SWCLK, SWDIO, GND.
-**3V3 от адаптера не подключать** — плата питается от своей батареи/ЛБП.
-Для первых проверок: ЛБП 36–40 В с ограничением тока 0.5–1 А, моторы отключены.
+Settings live in `~/.config/hoverflash/config.toml`:
 
-Плата включается **коротким** нажатием кнопки и держит питание сама; удержание кнопки её выключает.
-Пока ядро остановлено отладчиком, питание удерживается — запись идёт без сброса.
-После записи МК перезапускается, самоподхват отпускается — плату нужно включить кнопкой.
+| Key | Meaning | Default |
+|---|---|---|
+| `lang` | interface language: `en` or `ru` | `en` |
+| `foc_dir` | FOC sources | the `foc/` submodule |
+| `wait` | seconds to wait for the board to power on | 60 |
 
-## Типичный порядок
+Use `./hoverflash.py config` to show them and `config KEY VALUE` to change one.
+The environment variables `HOVERFLASH_LANG` and `HOVERFLASH_FOC_DIR` override the file.
+
+## Supported boards
+
+Each board is described by `boards/<name>.toml`, which holds:
+
+- pins: power latch, button, buzzer, LED, charger, battery, DC link currents;
+- the halls of both bridges;
+- MCU quirks;
+- battery calibration;
+- wheel direction.
+
+`build --board NAME` builds FOC from that file. `--legacy-variant` builds with the old `BOARD_VARIANT`
+instead; for the known boards the two builds are byte-identical.
 
 ```
-./hoverflash.py doctor                       # окружение и ST-Link
-./hoverflash.py probe                        # что за МК, есть ли защита
-./hoverflash.py identify                     # какая разводка (BOARD_VARIANT) — ДО стирания заводской прошивки
-./hoverflash.py backup                       # копия заводской прошивки (если нет защиты)
-./hoverflash.py unlock                       # только если защита включена: СТИРАЕТ прошивку
-./hoverflash.py profiles                     # варианты ручек и платы
-./hoverflash.py build hovercar --board at32  # собрать → firmware/hovercar_at32.bin
+./hoverflash.py board list                       # known boards
+./hoverflash.py board show at32                  # description
+./hoverflash.py board new myboard --from gd32b latch=PC13 buzzer=PC15   # new board
+./hoverflash.py board set myboard hall_left=PB5,PB6,PB7 invert_left=true
+./hoverflash.py board header myboard             # what the compiler gets
+./hoverflash.py calibrate-battery --volts 38.0   # on running FOC, voltage from a PSU/multimeter
+./hoverflash.py spin --motor L --search --save   # store the found hall order in the board file
+```
+
+After `board set`, `calibrate-battery` or `--save`, rebuild and reflash the firmware.
+
+What is where on each board (connectors, SWD, buzzer, LED, what was verified) is in `boards/<name>.md`
+(in Russian): [stm32](boards/stm32.md), [at32](boards/at32.md), [gd32b](boards/gd32b.md),
+[gd32](boards/gd32.md), [alt1](boards/alt1.md).
+
+| Board | MCU | BOARD_VARIANT | Notes |
+|---|---|---|---|
+| stm32 | STM32F103RCT6 | 0 | The stock firmware is usually read-protected, so `unlock` it first. Motors verified on the bench. |
+| gd32  | GD32F103RCT6  | 0 | Same pinout as stm32; SWD IDCODE 0x2ba01477. |
+| at32  | AT32F403 (Cortex-M4) | 2 | Power latch PC9, active buzzer PA15, no LED. Long hall cable PB3/PB4/PB5 (not PB5-7!), short one PC10-12. Current offsets are calibrated with the bridge on. Flash is written through registers (openocd does not know AT32). Motors verified. |
+| gd32b | GD32F103RCT6, other pinout | 3 | Latch PC13, button PC14, buzzer PC15, battery PC0, halls PB6-8 and PC9/PC10/PA12, DC current PA1/PC2. `probe` cannot tell it from gd32, so name the board explicitly. SWD header: GND, 3V3, SWDIO, SWCLK. Motors verified. |
+
+## Wiring
+
+The SWD header, top to bottom, is usually **3V3, SWCLK, GND, SWDIO**. Connect SWCLK, SWDIO and GND.
+**Do not connect the adapter's 3V3**: the board runs from its own battery or PSU.
+For the first checks use a 36–40 V PSU limited to 0.5–1 A, with the motors disconnected.
+
+The board turns on with a **short** button press and then holds its own power; holding the button turns it off.
+While the debugger halts the core, power stays on, so writing needs no reset.
+After writing the MCU restarts and the latch releases: power the board on with the button.
+
+## Typical sequence
+
+```
+./hoverflash.py doctor                       # environment and ST-Link
+./hoverflash.py probe                        # which MCU, protection
+./hoverflash.py identify                     # which pinout: BEFORE erasing the stock firmware
+./hoverflash.py backup                       # copy of the stock firmware (if not protected)
+./hoverflash.py unlock                       # only if protected: ERASES the firmware
+./hoverflash.py profiles                     # handle setups and boards
+./hoverflash.py build hovercar --board at32  # build → firmware/hovercar_at32.bin
 ./hoverflash.py flash firmware/hovercar_at32.bin
-./hoverflash.py test                         # автотест работающей прошивки
-./hoverflash.py monitor                      # значения на лету
+./hoverflash.py test                         # self-test of the running firmware
+./hoverflash.py monitor                      # live values
 ```
 
-`flash` перед записью делает резервную копию (в `backups/`, с датой, без дубликатов),
-после — побайтную сверку, и запоминает прошивку платы по UID (`firmware/flashed.json`),
-чтобы `test`/`monitor` знали адреса переменных (ELF).
+Before writing, `flash` makes a backup in `backups/`: dated, without duplicates.
+After writing it verifies byte by byte and records which firmware the board runs (by UID, in
+`firmware/flashed.json`). `test` and `monitor` use that record to find variable addresses in the ELF.
 
-## Определение разводки (`identify`)
+## Pinout detection (`identify`)
 
-Один и тот же МК встречается на платах с разной разводкой, поэтому `probe` вариант FOC не определяет.
-`identify` читает настройку выводов, таймеров и АЦП **работающей** прошивки (только чтение, ядро
-не останавливается; защита от чтения не мешает — она закрывает только флеш) и сравнивает с
-известными разводками 0–3. Самый надёжный признак — вывод самоподхвата: это выход, на котором
-при включённой плате 1. Запускать **до** `unlock`: после стирания выводы в состоянии сброса
-и сравнивать нечего. Если уверенного совпадения нет — FOC не прошивать, а искать выводы
-(команда выводит кандидатов и сохраняет регистры в `logs/`).
+The same MCU appears on boards with different pinouts, so `probe` cannot tell the FOC variant.
+`identify` reads the pin, timer and ADC setup of the **running** firmware and compares it with the
+known board files:
 
-Проверка без адаптера на сохранённых регистрах: `python3 -m unittest discover -s tests`.
+- it only reads, and the core is not halted;
+- read protection does not get in the way, because it locks only the flash.
 
-## Профили сборки
+The most reliable sign is the power latch: an output that reads 1 while the board is on.
 
-| Профиль | Что делает |
+Run it **before** `unlock`: after erasing, all pins are in the reset state and there is nothing to compare.
+If there is no confident match, do not flash FOC; find the pins first. The command prints candidates
+and saves the registers to `logs/`.
+
+## Build profiles
+
+| Profile | What it does |
 |---|---|
-| `hovercar` | газ + тормоз (Холл); задний ход — двойное нажатие тормоза на стоянке; при отпускании газа тормозит (VLT_MODE) |
-| `hovercar-ebrake` | то же, режим по моменту + настраиваемый электротормоз |
-| `throttle-only` | одна ручка газа, только вперёд |
+| `hovercar` | Throttle and brake (hall). Reverse: double brake press at standstill. Brakes when the throttle is released (VLT_MODE). |
+| `hovercar-ebrake` | The same, in torque mode, with an adjustable electric brake. |
+| `throttle-only` | A single throttle, forward only. |
+| `bench` | Bench mode: the `spin` command drives the throttle through the debugger, handles are ignored. |
 
-Опции: `--cells N` (банок батареи), `--imax А`, `--nmax об/мин`, `--mode vlt|trq|spd`,
-`--set ИМЯ=ЗНАЧ`, `--unset ИМЯ` (любой `#define` из `config.h`), `--tag`.
-Рядом с `.bin` кладутся `.elf` и `.json` (параметры, коммит FOC, sha256).
+Options: `--cells N` (battery cells), `--imax A`, `--nmax rpm`, `--mode vlt|trq|spd`, `--tag`.
+`--set NAME=VALUE` and `--unset NAME` work on any `#define` in `config.h`.
+`.elf` and `.json` files (parameters, FOC commit, sha256) are written next to the `.bin`.
 
-> **Безопасность.** Не подключайте моторы к прошитой плате, пока не подключены ручки: висящие
-> в воздухе входы АЦП на STM32-плате читаются как ~65–87% хода и могут попасть в рабочий диапазон
-> (таймаута АЦП при этом нет). `test` предупреждает об этом («Покой ручки»). Первые запуски —
-> колёса в воздухе, ЛБП с ограничением тока.
+> **Safety.** Do not connect motors to a flashed board before the handles are connected. Floating ADC
+> inputs read as ~65–87 % of travel and may land in the working range, with no ADC timeout.
+> `test` warns about this ("Handle at rest").
 
-Ручки подключаются к **левому** кабелю гироплаты: вход 1 (тормоз) — PA2, вход 2 (газ) — PA3.
-Питание ручек — **3.3 В**: на кабеле есть 12/15 В, а входы не выдерживают 5 В.
-Калибровка ручек: кнопку питания держать >5 с, отпустить после сигнала, несколько раз прожать
-ручки до упора, отпустить, коротко нажать кнопку.
+The handles go to the **left** sideboard cable: input 1 (brake) is PA2, input 2 (throttle) is PA3.
+Power the handles from **3.3 V**: the cable also carries 12/15 V, and the inputs cannot take even 5 V.
 
-## Первый запуск моторов (стенд)
+To calibrate the handles:
+1. Hold the power button for more than 5 s and release it after the beep.
+2. Press both handles fully several times, then release them.
+3. Short-press the button.
 
-Для новой платы или новой разводки сначала стендовая прошивка — газ задаёт отладчик, ручки
-не нужны, импульсы не дольше 1 с:
+## First motor runs (bench)
+
+For a new board or pinout, start with the bench firmware. The debugger drives the throttle, no handles
+are needed, and pulses last at most 1 s:
 
 ```
 ./hoverflash.py build bench --board gd32b && ./hoverflash.py flash firmware/bench_gd32b.bin
-./hoverflash.py spin --motor L                    # один импульс, газ 50 (максимум 100 из 1000)
-./hoverflash.py spin --motor L --throttle 70 --search   # перебор порядка Холлов и привязки разъёмов
+./hoverflash.py spin --motor L                    # one pulse, throttle 50 (at most 100 of 1000)
+./hoverflash.py spin --motor L --throttle 70 --search   # try every hall order and connector assignment
 ```
 
-После каждого импульса — диагноз по оборотам, датчикам Холла и разложению тока мотора на
-`iq` (создаёт момент) и `id` (намагничивает): «крутится ровно», «дёргается», «удерживается
-или заклинило» (момент есть, вращения нет), «неверный порядок Холлов» (ток есть, момент
-против команды или в основном `id`), «тока нет» (фазы, мост, мало газа). Автостоп внутри
-импульса: колесо стоит при токе > 0.5 А дольше ~120 мс, обороты выше `--rpm-max`
-(по умолчанию 60), ошибка мотора — газ сразу в ноль. Поэтому колёса можно не держать,
-а положить так, чтобы они свободно крутились: перебор пройдёт сам.
+After each pulse the script gives a diagnosis from the speed, the hall sensors, and the motor current
+split into `iq` (torque) and `id` (flux):
 
-Защиты: газ ограничен в прошивке (BENCH_CMD_MAX = 100), ток мотора 3 А; скрипт каждые 50 мс шлёт
-«пульс», без него прошивка за 0.3 с сбрасывает газ. ЛБП: ограничение тока 2 А (на 1 А при старте
-мотора напряжение проседает и плата выключается по защите от разряда). Найденный порядок
-записывает `--search --save` в файл платы; после пересборки проверить `spin` без `--perm/--swap`.
+| Diagnosis | Meaning |
+|---|---|
+| spins smoothly | everything is right |
+| jerks | the hall order is wrong |
+| held or jammed | torque is there, but no rotation |
+| wrong hall order | current flows, but torque is against the command or mostly `id` |
+| no current | phases, bridge, or too little throttle |
 
-Направление: при газе вперёд левое колесо (снаружи) вращается против часовой, правое — по часовой.
-Так на всех проверенных платах (stm32, at32, gd32b): колесо с длинным кабелем Холлов — левое.
-Если тележка едет назад — поменять колёса местами или `board set ИМЯ invert_left=true invert_right=true`.
+Autostop zeroes the throttle immediately when:
 
-## Диагностика и журналы
+- the wheel stands still at more than 0.5 A for over ~120 ms;
+- the speed exceeds `--rpm-max` (default 60);
+- the firmware reports a motor error.
 
-Каждый запуск пишет журнал в `logs/` (с полным выводом openocd). При ошибке скрипт сам
-подсказывает вероятные причины; `./hoverflash.py explain [журнал]` разбирает сохранённый журнал.
+So the wheels can lie free instead of being held, and the search runs by itself.
 
-Звуковые сигналы FOC: 1 низкий — ошибка мотора (Холлы/фазы), 2 — ручки не подключены/не откалиброваны
-(таймаут АЦП), 5 — перегрев, частые средние — низкий заряд, быстрые высокие — движение назад.
+Other protections:
+
+- the firmware caps the throttle (`BENCH_CMD_MAX` = 100) and the motor current (3 A);
+- the script sends a heartbeat every ~40 ms, and without it the firmware zeroes the throttle within 0.3 s;
+- the PSU needs a 2 A limit: at 1 A the voltage sags when a motor starts, and the board turns off on undervoltage.
+
+Direction: with forward throttle the left wheel turns counter-clockwise (seen from outside) and the right
+one clockwise. This holds on every board verified so far (stm32, at32, gd32b): the wheel with the long
+hall cable is the left one. If the cart goes backwards, swap the wheels or run
+`board set NAME invert_left=true invert_right=true`.
+
+## Diagnostics and logs
+
+Every run writes a log to `logs/`, with the full openocd output. On errors the script suggests likely
+causes; `./hoverflash.py explain [log]` analyses a saved log.
+
+FOC beeps:
+
+| Beeps | Meaning |
+|---|---|
+| 1 low | motor error (halls/phases) |
+| 2 low | handles not connected or not calibrated (ADC timeout) |
+| 5 low | overheating |
+| fast medium | low battery |
+| fast high | driving backwards |
+
+## Development
+
+```
+python3 -m unittest discover -s tests      # tests, no adapter needed
+python3 -m hf.i18n --update                # add new strings to hf/locales/ru.po
+```
+
+Messages in the code are English and wrapped in `_()`; translations live in gettext `.po` files.
+
+## License
+
+GPLv3, same as hoverboard-firmware-hack-FOC.
