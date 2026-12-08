@@ -1,7 +1,6 @@
 # Board description for hoverflash (FOC build with BOARD_CUSTOM). Edit: hoverflash.py board set stm32 ...
 title = "STM32F103RCT6, standard board (FOC variant 0)"
 mcu = "stm32f1"
-variant = 0   # matching FOC BOARD_VARIANT (build comparison)
 notes = "2026-12-07: two boards verified with motors on the bench: standard halls, long hall cable = left bridge"
 
 [pins]
@@ -22,8 +21,8 @@ buzzer_active          = false   # active buzzer (own oscillator): drive a level
 cur_calib_zero_vector  = false   # calibrate current offsets with the bridge on (AT32: phantom current otherwise)
 
 [battery]   # calibration: hoverflash.py calibrate-battery --volts V
-calib_voltage = 39.70
-calib_adc     = 1492
+calib_voltage = 42.00
+calib_adc     = 1622
 
 [drive]     # direction: forward throttle turns the left wheel counter-clockwise seen from outside, the right one clockwise
 invert_left  = false
