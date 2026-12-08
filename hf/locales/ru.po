@@ -2316,3 +2316,23 @@ msgstr "кнопка питания этой платы не на входе А�
 #: options.py:97
 msgid "no power-off when idle with the ignition key"
 msgstr "с ключом зажигания выключения при бездействии нет"
+
+#: chip.py:349
+msgid ""
+"The write over the running firmware failed; the flash is erased now.\n"
+"HOLD the power button (or keep the key on): in 5 s the MCU is reset and the write repeated."
+msgstr ""
+"Запись поверх работающей прошивки не удалась, флеш сейчас стёрт.\n"
+"ДЕРЖИТЕ кнопку питания (или не выключайте ключ): через 5 с МК будет сброшен, запись повторится."
+
+#: chip.py:392
+msgid ""
+"The firmware does not reach its main loop after the reset (the power button is held or\n"
+"shorted? FOC waits for its release). If the button is released, switch the board off and on."
+msgstr ""
+"Прошивка после сброса не дошла до основного цикла (кнопка питания нажата или замкнута?\n"
+"FOC ждёт её отпускания). Если кнопка отпущена — выключите и включите плату."
+
+#: chip.py:373
+msgid "The MCU did not confirm the reset (RCC_CSR={csr}). If the firmware does not run, switch the board off and on."
+msgstr "МК не подтвердил сброс (RCC_CSR={csr}). Если прошивка не работает — выключите и включите плату."

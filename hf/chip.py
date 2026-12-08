@@ -336,17 +336,61 @@ def flash(chip: Chip, fw: Path, *, assume_yes: bool, make_backup: bool, backup_d
     tcl = {"at32f403": AT32_FLASH_TCL, "gd32f130": GD32F1X0_FLASH_TCL}.get(chip.family, STM32_FLASH_TCL)
     tcl = tcl.replace("FWFILE", ocd.tcl_path(fw))
     log.info(_("Erasing and writing (core halted, power held)..."))
-    r = ocd.run(tcl, timeout=600)
-    if r.get("WRITTEN") != "1":
-        raise ocd.OpenOCDError(_("write not confirmed"), ocd.last_log())
+    try:
+        r = ocd.run(tcl, timeout=600)
+        ok = r.get("WRITTEN") == "1"
+    except ocd.BoardNotFound:
+        raise
+    except ocd.OpenOCDError:
+        ok = False
+    if not ok:
+        # The write over the running firmware failed and the flash is (partly) erased: nothing to lose now.
+        # Again after a full reset - it releases the power latch, so the button has to hold the power.
+        log.warning(_("The write over the running firmware failed; the flash is erased now.\n"
+                      "HOLD the power button (or keep the key on): in 5 s the MCU is reset and the write repeated."))
+        time.sleep(5)
+        r = ocd.run(tcl.replace("halt_quiet", "reset halt"), timeout=600)
+        if r.get("WRITTEN") != "1":
+            raise ocd.OpenOCDError(_("write not confirmed"), ocd.last_log())
     if not verify(fw):
         raise SystemExit(_("The firmware was written with errors! Write it again."))
-    try:
-        ocd.run("reset run\necho @@OK=1\n", timeout=30)
-    except ocd.OpenOCDError:
-        pass
+    restart(fw)
     log.info(_("Done. The MCU was restarted: on hoverboard boards a reset releases the power latch —\n"
                "if the board turned off, power it on with a short button press."))
+
+
+def restart(fw: Path | None = None) -> None:
+    """Full system reset after a write; if the board stays powered (button held, key, jumper) and the FOC
+    firmware is known, check that its main loop runs."""
+    try:
+        r = ocd.run("restart_mcu\necho @@OK=1\n", timeout=30)
+    except ocd.OpenOCDError:
+        return                                     # board off: the reset released the power latch
+    csr = r.get("RSTCSR", "ERR")
+    if csr == "ERR":
+        return
+    if not int(csr, 16) & (1 << 28):
+        log.warning(_("The MCU did not confirm the reset (RCC_CSR={csr}). If the firmware does not run, "
+                      "switch the board off and on.").format(csr=csr))
+        return
+    elf = fw.with_suffix(".elf") if fw else None
+    if not elf or not elf.exists():
+        return
+    try:
+        from . import elf as elfmod
+        mlc = elfmod.symbols(elf).get("main_loop_counter")
+    except Exception:
+        return
+    if mlc is None:
+        return
+    time.sleep(1.5)                                # startup: delay, melody, calibration
+    try:
+        r = ocd.run(f"try32 A 0x{mlc:08x}\nsleep 300\ntry32 B 0x{mlc:08x}\n", timeout=30)
+    except ocd.OpenOCDError:
+        return
+    if "ERR" not in (r.get("A"), r.get("B")) and r.get("A") == r.get("B"):
+        log.warning(_("The firmware does not reach its main loop after the reset (the power button is held or\n"
+                      "shorted? FOC waits for its release). If the button is released, switch the board off and on."))
 
 
 def unlock(chip: Chip, *, assume_yes: bool) -> None:

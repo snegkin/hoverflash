@@ -36,7 +36,31 @@ proc halt_quiet {} {
     catch { mww [expr {0xE000E180 + 4 * $n}] 0xFFFFFFFF }            ;# NVIC ICER: disable
     catch { mww [expr {0xE000E280 + 4 * $n}] 0xFFFFFFFF }            ;# NVIC ICPR: clear pending
   }
+  # FOC spends most of the time in its 16 kHz interrupt, so the halt usually lands inside the handler.
+  # openocd's flash algorithm started in handler mode timed out ("timeout waiting for algorithm", STM32
+  # board 05ddff34). With the NVIC off nothing new comes in: let the handler return, halt in thread mode.
+  for {set n 0} {$n < 20} {incr n} {
+    if {[catch {set psr [lindex [get_reg xpsr] 1]}] || ($psr & 0x1FF) == 0} { break }
+    resume
+    sleep 2
+    halt
+  }
+  pwm_off                                                            ;# the handler may have set MOE again
+  for {set n 0} {$n < 7} {incr n} { catch { mww [expr {0x40020008 + 20 * $n}] 0 } }
   catch { reg primask 1 }
+}
+# Restart after a write: a full system reset (AIRCR SYSRESETREQ, peripherals too). "reset run" through the
+# ST-Link left FOC half-started (interrupt running, main loop stuck) until a power cycle on that board.
+# RCC_CSR SFTRSTF (bit 28) tells whether the reset happened; the flags are cleared first.
+proc restart_mcu {} {
+  catch { halt }
+  catch { mww 0x40021024 [expr {[read_memory 0x40021024 32 1] | 0x01000000}] }   ;# RMVF: clear reset flags
+  catch { mww 0xE000EDFC [expr {[read_memory 0xE000EDFC 32 1] & ~1}] }           ;# DEMCR: no reset vector catch
+  catch { mww 0xE000ED0C 0x05FA0004 }
+  sleep 50
+  catch { resume }
+  sleep 50
+  try32 RSTCSR 0x40021024
 }
 proc try32 {key a} {
   if {[catch {set v [read_memory $a 32 1]}]} { echo "@@$key=ERR" } else { echo [format "@@%s=0x%08x" $key $v] }
