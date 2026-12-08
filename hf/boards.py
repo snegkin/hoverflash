@@ -211,6 +211,9 @@ def dumps(b: Board) -> str:
                f"layout = {_q(b.layout)}   # Gen2.x layout 2.TARGET.LAYOUT: the pins are in its Inc/defines/defines_2-T-L.h"]
         if b.notes:
             out.append(f"notes = {_q(b.notes)}")
+        if b.features.get("buzzer_active"):
+            out.append("\n[features]")
+            out.append("buzzer_active = true   # the buzzer beeps by itself on DC: switched on/off (Gen2.x BUZZER_ACTIVE)")
         if b.bat_set:
             out.append("\n[battery]   # calibration: hoverflash.py calibrate-battery --volts V (ADC_BATTERY_VOLT = V / ADC)")
             out.append(f"calib_voltage = {b.bat_voltage:.2f}")
@@ -254,7 +257,7 @@ def set_value(b: Board, key: str, value: str) -> None:
     """key: latch / pins.latch / hall_left / features.nojtag / battery.calib_adc / invert_left / title ..."""
     k = key.split(".")[-1]
     if b.firmware == "gen2" and k not in ("title", "mcu", "notes", "layout", "calib_voltage", "bat_voltage",
-                                          "calib_adc", "bat_adc"):
+                                          "calib_adc", "bat_adc", "buzzer_active"):
         raise BoardError(_("{board}: a Gen2.x board has only title, mcu, notes and layout; its pins are in the firmware").format(board=b.name))
 
     def boolean(v):

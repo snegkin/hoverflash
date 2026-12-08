@@ -46,6 +46,19 @@ class OptionsTest(unittest.TestCase):
         self.assertIn("BLDC_SINE", slave_unsets)
 
 
+    def test_power_key(self):
+        for fw, prof, key in (("foc", "hovercar", "power"), ("gen2", "gen2-master", "g2_power")):
+            sel = dict(opts.defaults(fw, prof))
+            sets, unsets = opts.config_edits(fw, prof, prof, sel)
+            self.assertIn("POWER_KEY", unsets)
+            sel[key] = "key"
+            sets, _ = opts.config_edits(fw, prof, prof, sel)
+            self.assertIn("POWER_KEY", sets)
+            self.assertNotIn("INACTIVITY_TIMEOUT", sets)          # no idle power-off with the key
+        slave, _ = opts.config_edits("gen2", "gen2-master", "gen2-slave", sel)
+        self.assertIn("POWER_KEY", slave)                         # the slave is powered by the key too
+
+
 class SetupFileTest(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()

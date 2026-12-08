@@ -2260,3 +2260,29 @@ msgstr "автостоп: колесо не сдвинулось, на {t:.2f} �
 #: boardcmd.py:94
 msgid "  the firmware shows {v:.2f} V (error {err:+.2f} V)"
 msgstr "  прошивка показывает {v:.2f} В (ошибка {err:+.2f} В)"
+
+#: options.py:82
+msgid ""
+"Ignition key: wire the key in place of the power button (it keeps the button contacts closed\n"
+"while on). The board then has no self-hold and ignores the button: turning the key off cuts the power\n"
+"at once (the motors coast); no power-off when idle; handle calibration by the button is not available."
+msgstr ""
+"Ключ зажигания: подключите ключ вместо кнопки питания (пока ключ включён, контакты кнопки замкнуты).\n"
+"Самоподхвата нет, кнопка не опрашивается: выключение ключа сразу снимает питание (моторы катятся\n"
+"свободно); выключения при бездействии нет; калибровка ручек кнопкой недоступна."
+
+#: options.py:80
+msgid "power button: on/off by the button, holds itself, turns off when idle"
+msgstr "кнопка питания: вкл/выкл кнопкой, держит питание сама, выключается при бездействии"
+
+#: options.py:81
+msgid "ignition key instead of the button: on while the key is on, no self-hold"
+msgstr "ключ зажигания вместо кнопки: работает, пока ключ включён, без самоподхвата"
+
+#: options.py:88
+msgid "no power-off with the ignition key"
+msgstr "с ключом зажигания выключения нет"
+
+#: options.py:155 options.py:183
+msgid "Power"
+msgstr "Питание"

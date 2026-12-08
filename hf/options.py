@@ -77,6 +77,17 @@ def _foc_mode(v, sel):
     return sets, ["ELECTRIC_BRAKE_ENABLE"]
 
 
+POWER_CHOICES = [("button", N_("power button: on/off by the button, holds itself, turns off when idle")),
+                 ("key", N_("ignition key instead of the button: on while the key is on, no self-hold"))]
+POWER_HELP = N_("Ignition key: wire the key in place of the power button (it keeps the button contacts closed\n"
+                "while on). The board then has no self-hold and ignores the button: turning the key off cuts the power\n"
+                "at once (the motors coast); no power-off when idle; handle calibration by the button is not available.")
+
+
+def _key_off(sel):
+    return N_("no power-off with the ignition key") if sel.get("power", sel.get("g2_power")) == "key" else None
+
+
 def _needs_foc_ctrl(sel):
     if sel.get("motor_ctrl", "foc") != "foc" and sel.get("release") in ("coast", "ebrake", "speed"):
         return N_("torque and speed modes work only with FOC motor control")
@@ -141,8 +152,11 @@ OPTIONS: list[Option] = [
     Option("beep_reverse", N_("Beep when driving backwards"), "bool", True,
            profiles=CART_PROFILES, missing=N_("needs the brake handle (hovercar profiles)"),
            defines=lambda v, sel: ({"BEEPS_BACKWARD": "1" if v else "0"}, [])),
-    Option("inactivity", N_("Power off when idle"), "int", 8, lo=1, hi=60, unit=N_("min"),
+    Option("power", N_("Power"), "choice", "button", help=POWER_HELP, choices=POWER_CHOICES,
            firmware=("foc",), profiles=FOC_HANDLE_PROFILES, missing=N_("needs a handle profile"),
+           defines=lambda v, sel: ({"POWER_KEY": ""}, []) if v == "key" else ({}, ["POWER_KEY"])),
+    Option("inactivity", N_("Power off when idle"), "int", 8, lo=1, hi=60, unit=N_("min"),
+           firmware=("foc",), profiles=FOC_HANDLE_PROFILES, missing=N_("needs a handle profile"), unavailable=_key_off,
            defines=lambda v, sel: ({"INACTIVITY_TIMEOUT": str(v)}, [])),
     # ------------------------------------------------------------------ Gen2.x split boards
     Option("g2_handles", N_("Handles"), "fixed", "speed_steer",
@@ -166,8 +180,11 @@ OPTIONS: list[Option] = [
            firmware=("gen2",), defines=_flag("BATTERY_LOW_SHUTOFF")),
     Option("g2_dc_limit", N_("DC current limit per board"), "int", 15, lo=1, hi=30, unit=N_("A"),
            firmware=("gen2",), defines=lambda v, sel: ({"DC_CUR_LIMIT": str(v)}, [])),
+    Option("g2_power", N_("Power"), "choice", "button", help=POWER_HELP, choices=POWER_CHOICES,
+           firmware=("gen2",),          # both boards: the key must power the master and the slave
+           defines=lambda v, sel: ({"POWER_KEY": ""}, []) if v == "key" else ({}, ["POWER_KEY"])),
     Option("g2_inactivity", N_("Power off when idle"), "int", 8, lo=1, hi=60, unit=N_("min"),
-           firmware=("gen2",), profiles=("gen2-master",), missing=N_("set on the master"),
+           firmware=("gen2",), profiles=("gen2-master",), missing=N_("set on the master"), unavailable=_key_off,
            defines=lambda v, sel: ({"INACTIVITY_TIMEOUT": str(v)}, [])),
 ]
 BY_KEY = {o.key: o for o in OPTIONS}

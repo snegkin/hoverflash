@@ -5,6 +5,9 @@ firmware = "gen2"   # Hoverboard-Firmware-Hack-Gen2.x-GD32
 layout = "2.1.1"   # Gen2.x layout 2.TARGET.LAYOUT: the pins are in its Inc/defines/defines_2-T-L.h
 notes = "Layout 2.1.1, checked on the stock firmware of both boards and on the motors (hall order 2.1.1); SWD J10: G, D (SWDIO), C (SWCLK), 3.3"
 
+[features]
+buzzer_active = true   # the buzzer beeps by itself on DC: switched on/off (Gen2.x BUZZER_ACTIVE)
+
 [battery]   # calibration: hoverflash.py calibrate-battery --volts V (ADC_BATTERY_VOLT = V / ADC)
 calib_voltage = 42.00
 calib_adc     = 1682

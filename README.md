@@ -174,6 +174,12 @@ speed limits, battery cells, beeps, auto power-off. Only what the board's firmwa
 offer is listed; the rest is shown as "not available here" with the reason (e.g. Gen2.x has no separate
 brake handle and reverse yet).
 
+**Power: button or ignition key.** The default is the power button: the board switches on by the button, holds
+its power itself (self-hold) and switches off by the button or when idle. "Ignition key" (`POWER_KEY` in both
+firmwares): the key is wired in place of the button and keeps its contacts closed while on. No self-hold, the
+button is ignored: key off cuts the power at once, the motors coast. No idle power-off, no handle calibration by
+the button. On split boards the key must close the button circuits of both boards.
+
 The choice is saved as `setups/NAME.toml` (not in git). `m` in the menu saves and builds; later:
 
 ```

@@ -115,6 +115,8 @@ def _compile_gen2(src: Path, brd, sets: dict, unsets: list, jobs: int) -> tuple[
         raise BuildError(_("Gen2.x defines.h: no '#define TARGET' line"))
     dpath.write_text(dtext, encoding="utf-8")
     sets = dict(sets, LAYOUT=str(layout), **({"LAYOUT_SUB": str(sub)} if sub is not None else {}))
+    if brd.features.get("buzzer_active"):
+        sets.setdefault("BUZZER_ACTIVE", "")
     if brd.bat_set and "ADC_BATTERY_VOLT" not in sets:       # battery calibration of the board file
         sets["ADC_BATTERY_VOLT"] = f"{brd.bat_voltage / brd.bat_adc:.9f}"
     cfg_path = src / "Inc" / "config.h"
