@@ -240,6 +240,9 @@ GD32F1X0_FLASH_TCL = "catch { mww 0xE0042004 [expr {[r32 0xE0042004] | 0x300}] }
 # (e.g. the hardware watchdog bit). Here: erase the option bytes, write SPC = 0xA5 (no protection) and
 # USER = 0xFF (defaults: software watchdog, no reset on sleep/standby, BOOT1 off), DATA/WP stay erased
 # (= no write protection). Leaving protection mass-erases the main flash; it takes effect after a power cycle.
+OB_WRITE_CODE = ("0x4a074806 0x800121a5 0x07db6813 0x21ffd1fc 0x68138041 0xd1fc07db 0xbf00be00 "
+                 "0x1ffff800 0x4002200c")    # Thumb, assembled from the routine described in the script
+
 GD32F1X0_UNLOCK_TCL = r"""
 set KEY   0x40022004
 set OBKEY 0x40022008
@@ -269,15 +272,24 @@ mww $CTL 0x200
 echo "@@OBERASED=1"
 mww $STAT 0x34
 mww $CTL 0x210
-# SPC = 0xA5 starts the mass erase of the main flash: the bus stalls and the ST-Link reports this write
-# as failed although it went through (seen on TT-SD2.2) - so catch it and check the result by reading back.
-catch { mwh 0x1FFFF800 0x00A5 }
-wait_busy
-catch { mwh 0x1FFFF802 0x00FF }
+# The option bytes are written by a routine run on the MCU (OB_WRITE_CODE, from SRAM), not by debugger
+# writes: SPC = 0xA5 starts the mass erase of the main flash, the bus stalls and a debugger write fails
+# halfway - on TT-SD2.2 the data arrived corrupted (SPC = 0x03 instead of 0xA5; 0xCC would lock the MCU
+# for good). The core simply waits out the stall. Routine: strh 0xA5 -> 0x1FFFF800, wait BUSY,
+# strh 0xFF -> 0x1FFFF802, wait BUSY, bkpt.
+set code {OB_WRITE_CODE}
+for {set i 0} {$i < [llength $code]} {incr i} { mww [expr {0x20000000 + 4 * $i}] [lindex $code $i] }
+reg msp 0x20001000
+reg xpsr 0x01000000
+reg pc 0x20000000
+resume
+if {[catch {wait_halt 15000}]} { halt; echo "@@ERROR=option byte routine did not finish"; mww $CTL 0x80; exit }
+set pc [reg pc]
 wait_busy
 set s [r32 $STAT]
 mww $CTL 0x80
 set ob [r32 0x1FFFF800]
+echo "@@PC=$pc"
 echo [format "@@OB=0x%08x" $ob]
 if {$s & 0x14} { echo [format "@@ERROR=option byte write error, STAT=0x%08x" $s]; exit }
 if {$ob != 0x00FF5AA5} { echo [format "@@ERROR=option bytes read back as 0x%08x, expected 0x00ff5aa5" $ob]; exit }
@@ -345,7 +357,7 @@ def unlock(chip: Chip, *, assume_yes: bool) -> None:
         return
     confirm(_("Unlocking PERMANENTLY erases the whole flash (the stock firmware). Continue?"), assume_yes)
     if chip.family == "gd32f130":
-        r = ocd.run(GD32F1X0_UNLOCK_TCL, timeout=120)
+        r = ocd.run(GD32F1X0_UNLOCK_TCL.replace("OB_WRITE_CODE", OB_WRITE_CODE), timeout=120)
         if r.get("OK") != "1":
             raise ocd.OpenOCDError(_("unlock not confirmed"), ocd.last_log())
         log.debug(f"option bytes: {r.get('OB')}")
