@@ -1,5 +1,5 @@
 {
- "chip": "GD32F130 TT-SD2.2 slave, stock firmware, button held",
+ "chip": "GD32F130 TT-SD2.2 master (UID 3831048c...), stock firmware, button held",
  "regs": {
   "A_CTL": "0x692a3fa5",
   "A_OMODE": "0x00000000",

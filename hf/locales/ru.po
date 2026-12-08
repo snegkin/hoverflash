@@ -2009,18 +2009,6 @@ msgstr "В {path} не найдены разводки Gen2.x (Inc/defines/defin
 msgid "  {mark} {pin:5} {name:30} {role:13} expected {want:6} got {got}"
 msgstr "  {mark} {pin:5} {name:30} {role:13} ожидалось {want:6} есть {got}"
 
-#: identify_gen2.py:138
-msgid ""
-"\n"
-"The power latch {pin} is an output but 0: the firmware does not hold the power itself\n"
-"(a slave board without its master, or the button is held). Check: release the button —\n"
-"if the board stays on, the latch is another pin."
-msgstr ""
-"\n"
-"Самоподхват {pin} — выход, но в 0: прошивка сама питание не держит\n"
-"(ведомая плата без ведущей или нажата кнопка). Проверка: отпустите кнопку —\n"
-"если плата не выключится, самоподхват на другом выводе."
-
 #: identify_gen2.py:143
 msgid ""
 "\n"
@@ -2036,3 +2024,15 @@ msgid ""
 msgstr ""
 "\n"
 "Итог: разводка {name}. В файле платы: layout = \"{name}\"; выводы заводской прошивки совпадают."
+
+#: identify_gen2.py:138
+msgid ""
+"\n"
+"The power latch {pin} is an output but 0: the firmware does not hold the power itself\n"
+"(the other board of the pair is missing, or the button is held). Check: release the button —\n"
+"if the board stays on, the latch is another pin."
+msgstr ""
+"\n"
+"Самоподхват {pin} — выход, но в 0: прошивка сама питание не держит\n"
+"(нет второй платы пары или нажата кнопка). Проверка: отпустите кнопку —\n"
+"если плата не выключится, самоподхват на другом выводе."

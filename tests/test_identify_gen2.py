@@ -1,4 +1,4 @@
-"""identify for GD32F130: the stock TT-SD2.2 slave registers fit the Gen2.x 2.1.1 family of layouts."""
+"""identify for GD32F130: the stock TT-SD2.2 master registers fit the Gen2.x 2.1.1 family of layouts."""
 import json
 import unittest
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 from hf import identify_gen2 as g
 from hf.build import DEFAULT_GEN2_DIR
 
-DATA = Path(__file__).parent / "data" / "tt-sd22-slave-stock.json"
+DATA = Path(__file__).parent / "data" / "tt-sd22-master-stock.json"
 
 
 @unittest.skipUnless((DEFAULT_GEN2_DIR / "HoverBoardGigaDevice").is_dir(), "no gen2 sources")

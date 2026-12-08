@@ -136,7 +136,7 @@ def identify(chip: Chip, gen2_dir: Path) -> int:
     latch = next((pin for name, (pin, role, _m) in best.pins.items() if role == ROLE_LATCH), None)
     if latch and p.mode(latch) == "out" and not p.level(latch):
         log.info(_("\nThe power latch {pin} is an output but 0: the firmware does not hold the power itself\n"
-                   "(a slave board without its master, or the button is held). Check: release the button —\n"
+                   "(the other board of the pair is missing, or the button is held). Check: release the button —\n"
                    "if the board stays on, the latch is another pin.").format(pin=latch))
     tied = [lay for (sc, _r), lay in results if best_s - sc < 0.01]
     if best_s >= 0.9 and len(tied) > 1:

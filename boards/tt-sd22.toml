@@ -3,4 +3,4 @@ title = "TT-SD2.2 split board pair (GD32F130C8T6, one board per motor)"
 mcu = "gd32f130"
 firmware = "gen2"   # Hoverboard-Firmware-Hack-Gen2.x-GD32
 layout = "2.1.1"   # Gen2.x layout 2.TARGET.LAYOUT: the pins are in its Inc/defines/defines_2-T-L.h
-notes = "Layout 2.1.1 from photos, pin modes checked on the stock slave firmware (hall order not yet); SWD J10: G, D (SWDIO), C (SWCLK), 3.3"
+notes = "Layout 2.1.1 from photos, pin modes checked on the stock master firmware (hall order not yet); SWD J10: G, D (SWDIO), C (SWCLK), 3.3"
