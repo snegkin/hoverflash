@@ -2256,3 +2256,7 @@ msgstr "Мотор и Холлы — на этой плате; на разъём
 #: bench_gen2.py:158
 msgid "autostop: the wheel did not move, at {t:.2f} s"
 msgstr "автостоп: колесо не сдвинулось, на {t:.2f} с"
+
+#: boardcmd.py:94
+msgid "  the firmware shows {v:.2f} V (error {err:+.2f} V)"
+msgstr "  прошивка показывает {v:.2f} В (ошибка {err:+.2f} В)"

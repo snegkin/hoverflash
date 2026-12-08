@@ -107,6 +107,7 @@ class Board:
     features: dict[str, bool] = field(default_factory=dict)
     bat_voltage: float = 39.70           # calibration: voltage, V
     bat_adc: int = 1492                  # ... and the ADC reading at it
+    bat_set: bool = True                 # gen2: calibrated (else Gen2.x's own ADC_BATTERY_VOLT is used)
     invert_left: bool = False
     invert_right: bool = False
     mcu: str = ""                        # stm32f1 / gd32f1 / at32f403 — for hints
@@ -182,6 +183,7 @@ def load(name: str) -> Board:
               features={k: bool(v) for k, v in d.get("features", {}).items()},
               bat_voltage=float(d.get("battery", {}).get("calib_voltage", 39.70)),
               bat_adc=int(d.get("battery", {}).get("calib_adc", 1492)),
+              bat_set="battery" in d or d.get("firmware", "foc") != "gen2",
               invert_left=bool(d.get("drive", {}).get("invert_left", False)),
               invert_right=bool(d.get("drive", {}).get("invert_right", False)),
               mcu=d.get("mcu", ""), variant=d.get("variant"), notes=d.get("notes", ""),
@@ -209,6 +211,10 @@ def dumps(b: Board) -> str:
                f"layout = {_q(b.layout)}   # Gen2.x layout 2.TARGET.LAYOUT: the pins are in its Inc/defines/defines_2-T-L.h"]
         if b.notes:
             out.append(f"notes = {_q(b.notes)}")
+        if b.bat_set:
+            out.append("\n[battery]   # calibration: hoverflash.py calibrate-battery --volts V (ADC_BATTERY_VOLT = V / ADC)")
+            out.append(f"calib_voltage = {b.bat_voltage:.2f}")
+            out.append(f"calib_adc     = {b.bat_adc}")
         return "\n".join(out) + "\n"
     out = [f"# Board description for hoverflash (FOC build with BOARD_CUSTOM). Edit: hoverflash.py board set {b.name} ...",
            f"title = {_q(b.title)}", f"mcu = {_q(b.mcu)}"]
@@ -247,7 +253,8 @@ def save(b: Board) -> Path:
 def set_value(b: Board, key: str, value: str) -> None:
     """key: latch / pins.latch / hall_left / features.nojtag / battery.calib_adc / invert_left / title ..."""
     k = key.split(".")[-1]
-    if b.firmware == "gen2" and k not in ("title", "mcu", "notes", "layout"):
+    if b.firmware == "gen2" and k not in ("title", "mcu", "notes", "layout", "calib_voltage", "bat_voltage",
+                                          "calib_adc", "bat_adc"):
         raise BoardError(_("{board}: a Gen2.x board has only title, mcu, notes and layout; its pins are in the firmware").format(board=b.name))
 
     def boolean(v):
@@ -265,9 +272,9 @@ def set_value(b: Board, key: str, value: str) -> None:
     elif k in FEATURES:
         b.features[k] = boolean(value)
     elif k in ("calib_voltage", "bat_voltage"):
-        b.bat_voltage = float(value)
+        b.bat_voltage, b.bat_set = float(value), True
     elif k in ("calib_adc", "bat_adc"):
-        b.bat_adc = int(value)
+        b.bat_adc, b.bat_set = int(value), True
     elif k in ("invert_left", "invert_right"):
         setattr(b, k, boolean(value))
     elif k in ("title", "mcu", "notes", "layout"):

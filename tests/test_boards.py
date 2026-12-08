@@ -58,6 +58,14 @@ class BoardsTest(unittest.TestCase):
         with self.assertRaises(boards.BoardError):
             boards.set_value(b, "layout", "2.1")
 
+    def test_gen2_battery_calibration_optional(self):
+        b = boards.load("tt-sd22")
+        b.bat_set = False                                 # uncalibrated: Gen2.x's own ADC_BATTERY_VOLT
+        self.assertNotIn("[battery]", boards.dumps(b))
+        boards.set_value(b, "calib_adc", "1500")
+        self.assertTrue(b.bat_set)
+        self.assertIn("calib_adc     = 1500", boards.dumps(b))
+
     def test_profile_firmware_mismatch(self):
         from hf import build
         with self.assertRaisesRegex(build.BuildError, "gen2-master"):
