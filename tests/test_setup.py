@@ -58,6 +58,15 @@ class OptionsTest(unittest.TestCase):
         slave, _ = opts.config_edits("gen2", "gen2-master", "gen2-slave", sel)
         self.assertIn("POWER_KEY", slave)                         # the slave is powered by the key too
 
+    def test_power_key_needs_adc_button(self):
+        from hf import boards
+        sel = dict(opts.defaults("foc", "hovercar"), power="key")
+        sets, _ = opts.config_edits("foc", "hovercar", "hovercar", sel, boards.load("stm32"))     # button PA1
+        self.assertIn("POWER_KEY", sets)
+        sets, _ = opts.config_edits("foc", "hovercar", "hovercar", sel, boards.load("gd32b"))     # button PC14
+        self.assertNotIn("POWER_KEY", sets)
+        self.assertIn("BUTTON_ADC_CH           ADC_CHANNEL_1", boards.header(boards.load("stm32")))
+
 
 class SetupFileTest(unittest.TestCase):
     def setUp(self):

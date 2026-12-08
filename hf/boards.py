@@ -317,7 +317,10 @@ def header(b: Board) -> str:
     h.append(_pin("CHARGER", b.pins["charger"]))
     h.append(f"#define ADC_CH_DCR              ADC_CHANNEL_{ADC_CHANNEL[b.pins['dc_right']]}")
     h.append(f"#define ADC_CH_DCL              ADC_CHANNEL_{ADC_CHANNEL[b.pins['dc_left']]}")
-    h.append(f"#define ADC_CH_VBAT             ADC_CHANNEL_{ADC_CHANNEL[b.pins['vbat']]}\n")
+    h.append(f"#define ADC_CH_VBAT             ADC_CHANNEL_{ADC_CHANNEL[b.pins['vbat']]}")
+    if b.pins["button"] in ("PA0", "PA1", "PA2", "PA3"):     # ADC123_IN0..3: ADC3 can read the key (POWER_KEY)
+        h.append(f"#define BUTTON_ADC_CH           ADC_CHANNEL_{ADC_CHANNEL[b.pins['button']]}")
+    h.append("")
     for k, (macro, what) in FEATURES.items():
         if b.features.get(k):
             h.append(f"#define {macro} 1   // {what}")

@@ -218,9 +218,17 @@ brake handle and reverse yet).
 
 **Power: button or ignition key.** The default is the power button: the board switches on by the button, holds
 its power itself (self-hold) and switches off by the button or when idle. "Ignition key" (`POWER_KEY` in both
-firmwares): the key is wired in place of the button and keeps its contacts closed while on. No self-hold, the
-button is ignored: key off cuts the power at once, the motors coast. No idle power-off, no handle calibration by
-the button. On split boards the key must close the button circuits of both boards.
+firmwares): the key is wired in place of the button and keeps its contacts closed while on.
+
+- FOC: the self-hold works as usual and the button input is read by the ADC (ADC3): key off gives the power-off
+  melody and the board turns off, the motors coast. Low battery or overheating: the motors stop and the board
+  beeps once a second until the key is turned off. Needs the button on PA0-PA3 (stm32, at32); not offered for
+  other boards. Why not just "no self-hold": the button input is a divider from the battery, and below ~36 V the
+  button circuit alone cannot hold the board, it keeps rebooting (ticking in the buzzer). Verified on stm32.
+- Gen2.x: no self-hold, the button is ignored, the key alone holds the power. Not yet tried at a low voltage.
+  On split boards the key must close the button circuits of both boards.
+
+No idle power-off in this mode, no handle calibration by the button.
 
 The choice is saved as `setups/NAME.toml` (not in git). `m` in the menu saves and builds; later:
 

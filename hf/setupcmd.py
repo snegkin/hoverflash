@@ -46,7 +46,7 @@ class Setup:
         return self.brd.firmware
 
     def edits(self, build_profile: str) -> tuple[dict, list]:
-        return opts.config_edits(self.firmware, self.profile, build_profile, self.values)
+        return opts.config_edits(self.firmware, self.profile, build_profile, self.values, self.brd)
 
     def build_profiles(self) -> list[str]:
         return opts.companions(self.profile)
@@ -84,7 +84,7 @@ def dumps(s: Setup) -> str:
             continue
         v = s.values[o.key]
         val = ("true" if v else "false") if o.kind == "bool" else (str(v) if o.kind == "int" else f'"{v}"')
-        note = "" if opts.status(o, s.firmware, s.profile, s.values) is None else "   # not used with this board/handles"
+        note = "" if opts.status(o, s.firmware, s.profile, s.values, s.brd) is None else "   # not used with this board/handles"
         out.append(f"{o.key:<16} = {val}{note}")
     return "\n".join(out) + "\n"
 
@@ -163,7 +163,7 @@ class Menu:
         self.say("  " + _(PROFILES[s.profile]["title"]))
         changeable, fixed, missing = [], [], []
         for o in opts.OPTIONS:
-            why = opts.status(o, s.firmware, s.profile, s.values)
+            why = opts.status(o, s.firmware, s.profile, s.values, s.brd)
             if why is not None:
                 if s.firmware in o.firmware or s.firmware in o.listed:
                     missing.append((o, why))

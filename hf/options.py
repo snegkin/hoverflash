@@ -31,6 +31,7 @@ class Option:
     missing: str = ""                            # N_: why the option is absent where firmware/profile does not fit
     listed: tuple[str, ...] = ()                 # firmware families where it is listed as absent although not in them
     unavailable: Callable[[dict], str | None] = lambda sel: None    # sel: current values; reason (N_) or None
+    board_check: Callable[[object], str | None] = lambda brd: None   # board file (boards.Board); reason (N_) or None
     defines: Callable[[object, dict], tuple[dict, list]] = lambda v, sel: ({}, [])
 
     def label(self, value) -> str:
@@ -80,12 +81,20 @@ def _foc_mode(v, sel):
 POWER_CHOICES = [("button", N_("power button: on/off by the button, holds itself, turns off when idle")),
                  ("key", N_("ignition key instead of the button: on while the key is on, no self-hold"))]
 POWER_HELP = N_("Ignition key: wire the key in place of the power button (it keeps the button contacts closed\n"
-                "while on). The board then has no self-hold and ignores the button: turning the key off cuts the power\n"
-                "at once (the motors coast); no power-off when idle; handle calibration by the button is not available.")
+                "while on). The board holds its power as usual and watches the button input through the ADC: key off ->\n"
+                "power-off melody and the board turns off (the motors coast). Low battery or overheating: the motors\n"
+                "stop and the board beeps once a second until the key is turned off. No power-off when idle; handle\n"
+                "calibration by the button is not available.")
+
+
+def _key_input(brd):
+    if brd is not None and getattr(brd, "pins", {}).get("button") not in ("PA0", "PA1", "PA2", "PA3"):
+        return N_("the power button of this board is not on an ADC input (PA0-PA3), the key cannot be read")
+    return None
 
 
 def _key_off(sel):
-    return N_("no power-off with the ignition key") if sel.get("power", sel.get("g2_power")) == "key" else None
+    return N_("no power-off when idle with the ignition key") if sel.get("power", sel.get("g2_power")) == "key" else None
 
 
 def _needs_foc_ctrl(sel):
@@ -153,7 +162,7 @@ OPTIONS: list[Option] = [
            profiles=CART_PROFILES, missing=N_("needs the brake handle (hovercar profiles)"),
            defines=lambda v, sel: ({"BEEPS_BACKWARD": "1" if v else "0"}, [])),
     Option("power", N_("Power"), "choice", "button", help=POWER_HELP, choices=POWER_CHOICES,
-           firmware=("foc",), profiles=FOC_HANDLE_PROFILES, missing=N_("needs a handle profile"),
+           firmware=("foc",), profiles=FOC_HANDLE_PROFILES, missing=N_("needs a handle profile"), board_check=_key_input,
            defines=lambda v, sel: ({"POWER_KEY": ""}, []) if v == "key" else ({}, ["POWER_KEY"])),
     Option("inactivity", N_("Power off when idle"), "int", 8, lo=1, hi=60, unit=N_("min"),
            firmware=("foc",), profiles=FOC_HANDLE_PROFILES, missing=N_("needs a handle profile"), unavailable=_key_off,
@@ -201,26 +210,26 @@ def companions(profile: str) -> list[str]:
     return [profile] + [k for k, p in PROFILES.items() if p.get("pair_of") == profile]
 
 
-def status(opt: Option, firmware: str, profile: str, sel: dict) -> str | None:
-    """None if the option applies, else the reason (N_ string)."""
+def status(opt: Option, firmware: str, profile: str, sel: dict, brd=None) -> str | None:
+    """None if the option applies, else the reason (N_ string). brd: the board file, when known."""
     if firmware not in opt.firmware:
         return opt.missing or N_("not in this firmware")
     if opt.profiles is not None and profile not in opt.profiles:
         return opt.missing or N_("not with these handles")
-    return opt.unavailable(sel)
+    return opt.board_check(brd) or opt.unavailable(sel)
 
 
 def defaults(firmware: str, profile: str) -> dict:
     return {o.key: o.default for o in OPTIONS if firmware in o.firmware}
 
 
-def config_edits(firmware: str, menu_profile: str, build_profile: str, sel: dict) -> tuple[dict, list]:
+def config_edits(firmware: str, menu_profile: str, build_profile: str, sel: dict, brd=None) -> tuple[dict, list]:
     """config.h edits for one firmware build. menu_profile decides what applies (master for a pair);
     options limited to other profiles (e.g. master only) are skipped for build_profile."""
     sets: dict = {}
     unsets: list = []
     for o in OPTIONS:
-        if o.kind == "fixed" or status(o, firmware, menu_profile, sel) is not None:
+        if o.kind == "fixed" or status(o, firmware, menu_profile, sel, brd) is not None:
             continue
         if build_profile != menu_profile and o.profiles is not None:
             continue                                   # companion (slave): only options without a profile limit
