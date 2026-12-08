@@ -150,7 +150,7 @@ In short:
 ./hoverflash.py test                         # self-test of the running firmware
 ```
 
-Step by step:
+Step by step (a real session with the command output, in Russian: [example.md](example.md)):
 
 1. **Connect and power on.** SWD (see "Wiring"), a bench supply at 36–40 V limited to 2 A (or the battery),
    motors disconnected for now. Switch the board on by the button. `probe` waits `--wait` seconds for it.
