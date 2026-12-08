@@ -5,7 +5,10 @@ Same idea as bench.py for FOC: one openocd session per pulse, a Tcl loop every ~
 wheel, 90 per turn), the hall state and the DC link current. Without the heartbeat the firmware stops the
 motor in 0.3 s. hall_perm (0..5) picks the hall order: logical A/B/C from the A/B/C pins of the layout.
 
-Autostop in the loop: the wheel stands still at high current (held / wrong hall order), speed above the limit.
+Autostop in the loop: the wheel has not moved a hall step for STALL_SAMPLES samples after the ramp (held /
+wrong hall order / too little pwm) - not by current: the firmware measures the DC link current, at a few %
+pwm 10-15x below the winding current and in ~0.2 A steps; speed above the limit.
+(OpenOCD's Jim Tcl has no `binary`, floats are decoded in Python.)
 """
 
 import statistics
@@ -21,7 +24,6 @@ MAX_RUN_S = 1.0
 MAX_SPEED = 100            # pwm of 1000; the firmware clamps to BENCH_SPEED_MAX (150)
 RAMP_S = 0.3
 STALL_AFTER_S = RAMP_S + 0.15
-STALL_AMP = 0.5
 STALL_SAMPLES = 3
 STEPS_PER_REV = 90
 # logical hall A, B, C taken from the pins HALL_A/B/C of the layout (same table as HALL_PERM_SRC in bldc.c)
@@ -66,12 +68,10 @@ class Result:
 def _tcl(sy: dict, perm: int, speed: int, run_s: float, coast_s: float, rpm_max: int) -> str:
     a = {k: f"0x{sy[k]:08x}" for k in ("bench_seq", "bench_speed", "bench_alive", "hall_perm", "iOdom", "hall",
                                        "currentDC", "enable")}
-    stall_steps_ms = 1      # odometer must move at least one step per sample to count as moving
     return f"""
 set seq 0
 proc beat {{}} {{ global seq; set seq [expr {{($seq + 1) & 255}}]; mwb {a['bench_seq']} $seq }}
 proc s32 {{v}} {{ if {{$v & 0x80000000}} {{ return [expr {{$v - 0x100000000}}] }}; return $v }}
-proc f32 {{v}} {{ binary scan [binary format i $v] f f; return $f }}
 proc iabs {{v}} {{ if {{$v < 0}} {{ return [expr {{-$v}}] }}; return $v }}
 mwh {a['bench_speed']} 0
 mwb {a['hall_perm']} {perm}
@@ -104,8 +104,7 @@ while {{1}} {{
       set rpm [expr {{60000.0 * ($od - $lastod) / ({STEPS_PER_REV} * $dt)}}]
       if {{abs($rpm) > {rpm_max}}} {{ set stop "overspeed" }}
     }}
-    if {{$el > {int(STALL_AFTER_S * 1000)} && [iabs [expr {{$od - $lastod}}]] < {stall_steps_ms} &&
-        [f32 $cr] > {STALL_AMP}}} {{ incr stall }} else {{ set stall 0 }}
+    if {{$el > {int(STALL_AFTER_S * 1000)} && [iabs [expr {{$od - $lastod}}]] < 1}} {{ incr stall }} else {{ set stall 0 }}
     if {{$stall >= {STALL_SAMPLES}}} {{ set stop "stall" }}
     if {{$stop ne ""}} {{
       mwh {a['bench_speed']} 0; beat
@@ -156,7 +155,7 @@ def _diagnose(r: Result) -> Result:
     else:
         r.verdict, r.text = "held", _("current but no rotation — wrong hall order, or the wheel is held")
     if r.stop == "stall":
-        r.text += "  [" + _("autostop: wheel stands still at high current, at {t:.2f} s").format(t=r.stop_t) + "]"
+        r.text += "  [" + _("autostop: the wheel did not move, at {t:.2f} s").format(t=r.stop_t) + "]"
     return r
 
 

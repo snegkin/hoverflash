@@ -2127,10 +2127,6 @@ msgstr "  Близкий второй: {perm} (hall_perm {n}) — проверь
 msgid "jerks or creeps — wrong hall order"
 msgstr "дёргается или ползёт — неверный порядок Холлов"
 
-#: bench_gen2.py:159
-msgid "autostop: wheel stands still at high current, at {t:.2f} s"
-msgstr "автостоп: колесо стоит при большом токе, на {t:.2f} с"
-
 #: bench_gen2.py:155
 msgid "almost no current: phases not connected or too little throttle"
 msgstr "тока почти нет: фазы не подключены или мал газ"
@@ -2237,10 +2233,6 @@ msgstr "  Близкий второй: {perm} (hall_perm {n}) — проверь
 msgid "jerks or creeps — wrong hall order"
 msgstr "дёргается или ползёт — неверный порядок Холлов"
 
-#: bench_gen2.py:159
-msgid "autostop: wheel stands still at high current, at {t:.2f} s"
-msgstr "автостоп: колесо стоит при большом токе, на {t:.2f} с"
-
 #: bench_gen2.py:155
 msgid "almost no current: phases not connected or too little throttle"
 msgstr "тока почти нет: фазы не подключены или мал газ"
@@ -2260,3 +2252,7 @@ msgstr "Раздельная плата, СТЕНД: мотор управляе
 #: profiles.py:74
 msgid "Motor and halls on this board; nothing on the UART headers. Without the debugger's heartbeat the motor is off."
 msgstr "Мотор и Холлы — на этой плате; на разъёмах UART ничего. Без пульса отладчика мотор выключен."
+
+#: bench_gen2.py:158
+msgid "autostop: the wheel did not move, at {t:.2f} s"
+msgstr "автостоп: колесо не сдвинулось, на {t:.2f} с"
