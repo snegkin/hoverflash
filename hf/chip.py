@@ -269,14 +269,18 @@ mww $CTL 0x200
 echo "@@OBERASED=1"
 mww $STAT 0x34
 mww $CTL 0x210
-mwh 0x1FFFF800 0x00A5
+# SPC = 0xA5 starts the mass erase of the main flash: the bus stalls and the ST-Link reports this write
+# as failed although it went through (seen on TT-SD2.2) - so catch it and check the result by reading back.
+catch { mwh 0x1FFFF800 0x00A5 }
 wait_busy
-mwh 0x1FFFF802 0x00FF
+catch { mwh 0x1FFFF802 0x00FF }
 wait_busy
 set s [r32 $STAT]
 mww $CTL 0x80
+set ob [r32 0x1FFFF800]
+echo [format "@@OB=0x%08x" $ob]
 if {$s & 0x14} { echo [format "@@ERROR=option byte write error, STAT=0x%08x" $s]; exit }
-catch { echo [format "@@OB=0x%08x" [r32 0x1FFFF800]] }
+if {$ob != 0x00FF5AA5} { echo [format "@@ERROR=option bytes read back as 0x%08x, expected 0x00ff5aa5" $ob]; exit }
 echo "@@OK=1"
 """
 
