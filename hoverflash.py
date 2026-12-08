@@ -292,6 +292,8 @@ def main() -> int:
     try:
         chip = chipmod.probe_wait(args.wait)
         log.info(chip.describe() + "\n")
+        if args.cmd == "probe":
+            diag.probe_hints(chip)
         if args.cmd == "identify":
             if chip.family == "gd32f130":
                 from hf import identify_gen2

@@ -2286,3 +2286,25 @@ msgstr "с ключом зажигания выключения нет"
 #: options.py:155 options.py:183
 msgid "Power"
 msgstr "Питание"
+
+#: diag.py:90
+msgid "Last flashed by hoverflash: {file} ({date})."
+msgstr "Последняя запись через hoverflash: {file} ({date})."
+
+#: diag.py:93
+msgid ""
+"Next: identify (the layout, while the stock firmware runs) → unlock (ERASES the stock firmware)\n"
+"→ flash the first firmware: build {first} --board NAME, then flash it holding the power button\n"
+"(an erased board has no self-hold). Details: README, \"From a stock board to a ride\"."
+msgstr ""
+"Дальше: identify (разводка — пока работает заводская прошивка) → unlock (СТИРАЕТ заводскую прошивку)\n"
+"→ первая прошивка: build {first} --board ИМЯ и flash, удерживая кнопку питания (у стёртой платы\n"
+"нет самоподхвата). Подробно: README, «От заводской платы до проезда»."
+
+#: diag.py:97
+msgid ""
+"Next: identify (the layout), backup (a copy of the current firmware), then the first firmware:\n"
+"build {first} --board NAME and flash. Details: README, \"From a stock board to a ride\"."
+msgstr ""
+"Дальше: identify (разводка), backup (копия текущей прошивки), потом первая прошивка:\n"
+"build {first} --board ИМЯ и flash. Подробно: README, «От заводской платы до проезда»."

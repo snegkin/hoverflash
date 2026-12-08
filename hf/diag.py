@@ -82,6 +82,22 @@ def record_flash(chip: Chip, fw: Path) -> None:
     FLASHED_DB.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def probe_hints(chip: Chip) -> None:
+    """After probe: what this board was last flashed with, and the next step from here."""
+    db = json.loads(FLASHED_DB.read_text(encoding="utf-8")) if FLASHED_DB.exists() else {}
+    rec = db.get(chip.uid or "unknown")
+    if rec:
+        log.info(_("Last flashed by hoverflash: {file} ({date}).").format(file=Path(rec["bin"]).name, date=rec["date"]))
+    first = "gen2-idle" if chip.family == "gd32f130" else "bench"
+    if chip.rdp:
+        log.info(_("Next: identify (the layout, while the stock firmware runs) → unlock (ERASES the stock firmware)\n"
+                   "→ flash the first firmware: build {first} --board NAME, then flash it holding the power button\n"
+                   "(an erased board has no self-hold). Details: README, \"From a stock board to a ride\".").format(first=first))
+    elif not rec:
+        log.info(_("Next: identify (the layout), backup (a copy of the current firmware), then the first firmware:\n"
+                   "build {first} --board NAME and flash. Details: README, \"From a stock board to a ride\".").format(first=first))
+
+
 def find_elf(chip: Chip, elf: Path | None) -> tuple[Path, dict]:
     if elf is None:
         db = json.loads(FLASHED_DB.read_text(encoding="utf-8")) if FLASHED_DB.exists() else {}

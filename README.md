@@ -101,7 +101,7 @@ What is where on each board (connectors, SWD, buzzer, LED, what was verified) is
 |---|---|---|---|
 | stm32 | STM32F103RCT6 | 0 | The stock firmware is usually read-protected, so `unlock` it first. Motors verified on the bench. |
 | gd32  | GD32F103RCT6  | 0 | Same pinout as stm32; SWD IDCODE 0x2ba01477. |
-| at32  | AT32F403 (Cortex-M4) | 2 | Power latch PC9, active buzzer PA15, no LED. Long hall cable PB3/PB4/PB5 (not PB5-7!), short one PC10-12. Current offsets are calibrated with the bridge on. Flash is written through registers (openocd does not know AT32). Motors verified. |
+| at32  | AT32F403 (Cortex-M4) | 2 | Power latch PC9, active buzzer PA15, no LED. Halls of the far wheel (long cable) PB3/PB4/PB5 (not PB5-7!), of the near one PC10-12. Current offsets are calibrated with the bridge on. Flash is written through registers (openocd does not know AT32). Motors verified. |
 | gd32b | GD32F103RCT6, other pinout | 3 | Latch PC13, button PC14, buzzer PC15, battery PC0, halls PB6-8 and PC9/PC10/PA12, DC current PA1/PC2. `probe` cannot tell it from gd32, so name the board explicitly. SWD header: GND, 3V3, SWDIO, SWCLK. Motors verified. |
 | tt-sd22 | GD32F130C8T6 ×2 | — | Split board pair TT-SD2.2, Gen2.x layout 2.1.1. Builds only so far: not flashed, layout from photos. |
 
@@ -118,8 +118,9 @@ the firmware (`gen2/HoverBoardGigaDevice/Inc/defines/defines_2-T-L.h`).
 
 `gen2-master`: handles on PA2 (speed) and PA3 (steering) of the master-slave header, powered from 3.3 V;
 the slave hangs on the master's spare UART header PB6/PB7. The cart logic (throttle + brake, reverse) is
-not there yet. `probe` and `identify` know GD32F130 (`identify` compares the pins of the running stock
-firmware with the Gen2.x 2.1.x layouts); `unlock`, `flash`, `test` do not yet.
+not there yet. For GD32F130 `probe`, `identify` (compares the pins of the running stock firmware with the
+Gen2.x 2.1.x layouts), `unlock`, `flash`, `spin` (with the `gen2-bench` firmware) and `calibrate-battery` work;
+`test` and `monitor` are FOC only.
 
 ## Wiring
 
@@ -131,20 +132,61 @@ The board turns on with a **short** button press and then holds its own power; h
 While the debugger halts the core, power stays on, so writing needs no reset.
 After writing the MCU restarts and the latch releases: power the board on with the button.
 
-## Typical sequence
+## From a stock board to a ride
+
+In short:
 
 ```
 ./hoverflash.py doctor                       # environment and ST-Link
-./hoverflash.py probe                        # which MCU, protection
+./hoverflash.py probe                        # which MCU, protection, what is flashed, what to do next
 ./hoverflash.py identify                     # which pinout: BEFORE erasing the stock firmware
 ./hoverflash.py backup                       # copy of the stock firmware (if not protected)
 ./hoverflash.py unlock                       # only if protected: ERASES the firmware
-./hoverflash.py profiles                     # handle setups and boards
-./hoverflash.py build hovercar --board at32  # build → firmware/hovercar_at32.bin
-./hoverflash.py flash firmware/hovercar_at32.bin
+./hoverflash.py build bench --board stm32    # bench firmware → firmware/bench_stm32.bin
+./hoverflash.py flash firmware/bench_stm32.bin
+./hoverflash.py spin --motor L               # motor check (see "First motor runs")
+./hoverflash.py build hovercar --board stm32 # riding firmware (or setup → build --setup NAME)
+./hoverflash.py flash firmware/hovercar_stm32.bin
 ./hoverflash.py test                         # self-test of the running firmware
-./hoverflash.py monitor                      # live values
 ```
+
+Step by step:
+
+1. **Connect and power on.** SWD (see "Wiring"), a bench supply at 36–40 V limited to 2 A (or the battery),
+   motors disconnected for now. Switch the board on by the button. `probe` waits `--wait` seconds for it.
+2. **`probe`**: the MCU, protection, UID, which firmware fits it (FOC or Gen2.x); if hoverflash flashed this
+   board before, which file. It ends with a hint for the next step.
+3. **`identify`**: while the stock firmware runs, finds the pinout from its pin setup. Works with protected
+   firmware too (only registers are read). After `unlock` the stock firmware is gone and there is nothing to read.
+   If the pinout matches a known board in `boards/`, use `--board NAME` from here on. If not, it is a new board:
+   `board new NAME --from stm32` and edit the pins (see "Pinout detection").
+4. **`backup`** (if not protected): a copy of the stock firmware in `backups/`. A protected one cannot be read.
+5. **`unlock`** (if protected): removes the protection and **erases** the stock firmware for good.
+   - STM32/GD32F103: the new state takes effect after a **full power-off** (switch off the supply, not the button).
+   - After the erase the board has no firmware and so no self-hold: it runs **only while the button is held**.
+     Write the first firmware holding the button: `flash` waits for the board and takes a few seconds.
+   - In one go: `unlock --flash firmware/bench_stm32.bin` removes the protection, waits for the power cycle
+     and writes the file.
+6. **The first firmware is the bench one**, not the riding one:
+
+   | Board | First firmware | What to check |
+   |---|---|---|
+   | FOC (stm32, at32, gd32b, …) | `build bench --board NAME` | `spin` each motor: hall order, direction |
+   | Gen2.x (tt-sd22) | `build gen2-idle --board NAME` on both | self-hold, button, battery voltage; then `gen2-bench` + `spin` |
+   | new pinout | `build bench --board NAME` | `spin --search`: tries the hall orders |
+
+   The bench firmware turns a motor only on a `spin` command (pulse ≤1 s, low throttle); no handles needed.
+   Prebuilt firmware for the known boards is in the release too (`firmware/` in the archive).
+7. **Riding firmware**: `build hovercar --board NAME`, or your own behaviour: `setup` → `build --setup NAME`.
+   **Flash it only with the handles connected**: floating ADC inputs read as 60–90 % throttle.
+   Handles go to the left hall cable: brake PA2, throttle PA3, powered from **3.3 V** (not 5 or 15 V).
+8. **`test`**: self-test: main loop, power, current and hall sensors, handles.
+9. **Handle calibration** (FOC): wheels at rest; hold the power button for more than 5 s and release after the
+   long beep; within 20 s move both handles to their ends a few times and let go; press the button briefly (or
+   wait 20 s). The values are kept in flash. `unlock` erases them, and on AT32 every write does too (the
+   whole flash is erased there): calibrate again afterwards. With the ignition key (`POWER_KEY`) there is no
+   button, so no calibration by the button either.
+10. **A run with the wheels in the air**, then on the ground.
 
 Before writing, `flash` makes a backup in `backups/`: dated, without duplicates.
 After writing it verifies byte by byte and records which firmware the board runs (by UID, in
@@ -252,8 +294,8 @@ Other protections:
 - the PSU needs a 2 A limit: at 1 A the voltage sags when a motor starts, and the board turns off on undervoltage.
 
 Direction: with forward throttle the left wheel turns counter-clockwise (seen from outside) and the right
-one clockwise. This holds on every board verified so far (stm32, at32, gd32b): the wheel with the long
-hall cable is the left one. If the cart goes backwards, swap the wheels or run
+one clockwise. This holds on every board verified so far (stm32, at32, gd32b): the wheel far from the
+board (long hall cable) is the left one. If the cart goes backwards, swap the wheels or run
 `board set NAME invert_left=true invert_right=true`.
 
 ## Diagnostics and logs
