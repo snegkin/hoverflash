@@ -201,10 +201,6 @@ msgstr "газ из 1000, не больше 100 (по умолчанию 50)"
 msgid "pulse length, at most 1 s"
 msgstr "длительность импульса, не больше 1 с"
 
-#: hoverflash.py:121
-msgid "hall order of left/right motor: 0..5 = UVW UWV VUW VWU WUV WVU"
-msgstr "порядок Холлов левого/правого: 0..5 = UVW UWV VUW VWU WUV WVU"
-
 #: hoverflash.py:123
 msgid "swap hall connectors between motors (with --search: try only this case)"
 msgstr "переставить разъёмы Холлов между моторами (с --search: перебирать только этот случай)"
@@ -212,10 +208,6 @@ msgstr "переставить разъёмы Холлов между мотор
 #: hoverflash.py:124
 msgid "try all orders and assignments (12 pulses)"
 msgstr "перебрать все порядки и привязки (12 импульсов)"
-
-#: hoverflash.py:125
-msgid "which motor to spin: L or R"
-msgstr "какой мотор крутить: L или R"
 
 #: hoverflash.py:127
 msgid "with --search: store the found hall order in the board file"
@@ -2052,3 +2044,219 @@ msgstr "Ничего: без ручек и без второй платы. Пл�
 #: chip.py:311
 msgid "{file} is {kind} firmware, it does not fit {mcu}."
 msgstr "{file} — прошивка {kind}, она не подходит для {mcu}."
+
+#: hoverflash.py:132
+msgid "hall order of left/right motor: 0..5 = UVW UWV VUW VWU WUV WVU (split board: one value, 0..5 = ABC ACB BAC BCA CAB CBA)"
+msgstr "порядок Холлов левого/правого мотора: 0..5 = UVW UWV VUW VWU WUV WVU (раздельная плата: одно число, 0..5 = ABC ACB BAC BCA CAB CBA)"
+
+#: hoverflash.py:137
+msgid "which motor to spin: L or R (not for split boards)"
+msgstr "какой мотор крутить: L или R (не для раздельных плат)"
+
+#: hoverflash.py:332
+msgid "spin: give --motor L|R and --perm L R"
+msgstr "spin: укажите --motor L|R и --perm L R"
+
+#: bench_gen2.py:209
+msgid "   t    pwm   odom  Hall   A     rpm  en"
+msgstr "   t    ШИМ   одом  Холл   А    об/м  вкл"
+
+#: bench_gen2.py:126
+msgid "the firmware did not see the heartbeat — is gen2-bench running?"
+msgstr "прошивка не видит пульс отладчика — запущена ли gen2-bench?"
+
+#: bench_gen2.py:200
+msgid "{rpm:6.0f} rpm ±{jitter:<3.0f} {amp:4.2f} A, {steps:+d} hall steps — {text}"
+msgstr "{rpm:6.0f} об/мин ±{jitter:<3.0f} {amp:4.2f} А, {steps:+d} шагов Холла — {text}"
+
+#: bench_gen2.py:231
+msgid ""
+"\n"
+"No hall order gave smooth rotation."
+msgstr ""
+"\n"
+"Ни один порядок Холлов не дал ровного вращения."
+
+#: bench_gen2.py:145
+msgid "invalid hall state {states} — a hall line is broken or the sensors are not powered"
+msgstr "недопустимое состояние Холлов {states} — обрыв линии Холла или нет питания датчиков"
+
+#: bench_gen2.py:148
+msgid "the firmware kept the bridge off (enable = 0)"
+msgstr "прошивка не включила мост (enable = 0)"
+
+#: bench_gen2.py:206
+msgid "Gen2.x bench: pwm {speed} (of 1000), {t:.1f} s, limit {rpm} rpm; hall order {perm} (hall_perm {n})"
+msgstr "Стенд Gen2.x: ШИМ {speed} (из 1000), {t:.1f} с, предел {rpm} об/мин; порядок Холлов {perm} (hall_perm {n})"
+
+#: bench_gen2.py:222
+msgid ""
+"Gen2.x bench: 6 hall orders = 6 pulses up to {t:.1f} s, pwm {speed}; wrong orders are cut short\n"
+"by the autostop. Ctrl+C stops (the motor stops by itself in 0.3 s).\n"
+msgstr ""
+"Стенд Gen2.x: 6 порядков Холлов = 6 импульсов до {t:.1f} с, ШИМ {speed}; неверные порядки обрывает\n"
+"автостоп. Ctrl+C — остановка (мотор сам остановится за 0.3 с).\n"
+
+#: bench_gen2.py:233
+msgid "  No current at all: check the motor phases, the PSU current limit (>= 2 A), try --throttle 100."
+msgstr "  Тока нет совсем: проверьте фазы мотора, ограничение тока ЛБП (>= 2 А), попробуйте --throttle 100."
+
+#: bench_gen2.py:236
+msgid ""
+"\n"
+"Best hall order: {perm} (hall_perm {n}){layouts}.\n"
+"Repeat: hoverflash.py spin --perm {n}"
+msgstr ""
+"\n"
+"Лучший порядок Холлов: {perm} (hall_perm {n}){layouts}.\n"
+"Повторить: hoverflash.py spin --perm {n}"
+
+#: bench_gen2.py:186
+msgid ""
+"The board runs profile '{profile}' firmware, the bench one is needed:\n"
+"  hoverflash.py build gen2-bench --board {board} && hoverflash.py flash firmware/gen2-bench_{board}.bin"
+msgstr ""
+"На плате прошивка профиля '{profile}', нужна стендовая:\n"
+"  hoverflash.py build gen2-bench --board {board} && hoverflash.py flash firmware/gen2-bench_{board}.bin"
+
+#: bench_gen2.py:240
+msgid "  Close second: {perm} (hall_perm {n}) — check both with spin, keep the one with less current."
+msgstr "  Близкий второй: {perm} (hall_perm {n}) — проверьте оба через spin, оставьте тот, где ток меньше."
+
+#: bench_gen2.py:153
+msgid "jerks or creeps — wrong hall order"
+msgstr "дёргается или ползёт — неверный порядок Холлов"
+
+#: bench_gen2.py:159
+msgid "autostop: wheel stands still at high current, at {t:.2f} s"
+msgstr "автостоп: колесо стоит при большом токе, на {t:.2f} с"
+
+#: bench_gen2.py:155
+msgid "almost no current: phases not connected or too little throttle"
+msgstr "тока почти нет: фазы не подключены или мал газ"
+
+#: bench_gen2.py:157
+msgid "current but no rotation — wrong hall order, or the wheel is held"
+msgstr "ток есть, вращения нет — неверный порядок Холлов, или колесо держат"
+
+#: bench_gen2.py:237
+msgid " = layout {names}"
+msgstr " = разводка {names}"
+
+#: profiles.py:72
+msgid "Split board, BENCH: the motor is driven over SWD only (spin), short pulses; hall order search, DC current limit 3 A"
+msgstr "Раздельная плата, СТЕНД: мотор управляется только по SWD (spin), короткие импульсы; поиск порядка Холлов, ограничение тока звена 3 А"
+
+#: profiles.py:74
+msgid "Motor and halls on this board; nothing on the UART headers. Without the debugger's heartbeat the motor is off."
+msgstr "Мотор и Холлы — на этой плате; на разъёмах UART ничего. Без пульса отладчика мотор выключен."
+
+#: hoverflash.py:132
+msgid "hall order of left/right motor: 0..5 = UVW UWV VUW VWU WUV WVU (split board: one value, 0..5 = ABC ACB BAC BCA CAB CBA)"
+msgstr "порядок Холлов левого/правого мотора: 0..5 = UVW UWV VUW VWU WUV WVU (раздельная плата: одно число, 0..5 = ABC ACB BAC BCA CAB CBA)"
+
+#: hoverflash.py:137
+msgid "which motor to spin: L or R (not for split boards)"
+msgstr "какой мотор крутить: L или R (не для раздельных плат)"
+
+#: hoverflash.py:332
+msgid "spin: give --motor L|R and --perm L R"
+msgstr "spin: укажите --motor L|R и --perm L R"
+
+#: bench_gen2.py:209
+msgid "   t    pwm   odom  Hall   A     rpm  en"
+msgstr "   t    ШИМ   одом  Холл   А    об/м  вкл"
+
+#: bench_gen2.py:126
+msgid "the firmware did not see the heartbeat — is gen2-bench running?"
+msgstr "прошивка не видит пульс отладчика — запущена ли gen2-bench?"
+
+#: bench_gen2.py:200
+msgid "{rpm:6.0f} rpm ±{jitter:<3.0f} {amp:4.2f} A, {steps:+d} hall steps — {text}"
+msgstr "{rpm:6.0f} об/мин ±{jitter:<3.0f} {amp:4.2f} А, {steps:+d} шагов Холла — {text}"
+
+#: bench_gen2.py:231
+msgid ""
+"\n"
+"No hall order gave smooth rotation."
+msgstr ""
+"\n"
+"Ни один порядок Холлов не дал ровного вращения."
+
+#: bench_gen2.py:145
+msgid "invalid hall state {states} — a hall line is broken or the sensors are not powered"
+msgstr "недопустимое состояние Холлов {states} — обрыв линии Холла или нет питания датчиков"
+
+#: bench_gen2.py:148
+msgid "the firmware kept the bridge off (enable = 0)"
+msgstr "прошивка не включила мост (enable = 0)"
+
+#: bench_gen2.py:206
+msgid "Gen2.x bench: pwm {speed} (of 1000), {t:.1f} s, limit {rpm} rpm; hall order {perm} (hall_perm {n})"
+msgstr "Стенд Gen2.x: ШИМ {speed} (из 1000), {t:.1f} с, предел {rpm} об/мин; порядок Холлов {perm} (hall_perm {n})"
+
+#: bench_gen2.py:222
+msgid ""
+"Gen2.x bench: 6 hall orders = 6 pulses up to {t:.1f} s, pwm {speed}; wrong orders are cut short\n"
+"by the autostop. Ctrl+C stops (the motor stops by itself in 0.3 s).\n"
+msgstr ""
+"Стенд Gen2.x: 6 порядков Холлов = 6 импульсов до {t:.1f} с, ШИМ {speed}; неверные порядки обрывает\n"
+"автостоп. Ctrl+C — остановка (мотор сам остановится за 0.3 с).\n"
+
+#: bench_gen2.py:233
+msgid "  No current at all: check the motor phases, the PSU current limit (>= 2 A), try --throttle 100."
+msgstr "  Тока нет совсем: проверьте фазы мотора, ограничение тока ЛБП (>= 2 А), попробуйте --throttle 100."
+
+#: bench_gen2.py:236
+msgid ""
+"\n"
+"Best hall order: {perm} (hall_perm {n}){layouts}.\n"
+"Repeat: hoverflash.py spin --perm {n}"
+msgstr ""
+"\n"
+"Лучший порядок Холлов: {perm} (hall_perm {n}){layouts}.\n"
+"Повторить: hoverflash.py spin --perm {n}"
+
+#: bench_gen2.py:186
+msgid ""
+"The board runs profile '{profile}' firmware, the bench one is needed:\n"
+"  hoverflash.py build gen2-bench --board {board} && hoverflash.py flash firmware/gen2-bench_{board}.bin"
+msgstr ""
+"На плате прошивка профиля '{profile}', нужна стендовая:\n"
+"  hoverflash.py build gen2-bench --board {board} && hoverflash.py flash firmware/gen2-bench_{board}.bin"
+
+#: bench_gen2.py:195
+msgid "the ELF has no symbols {names} — the firmware was built without REMOTE_BENCH"
+msgstr "в ELF нет символов {names} — прошивка собрана без REMOTE_BENCH"
+
+#: bench_gen2.py:240
+msgid "  Close second: {perm} (hall_perm {n}) — check both with spin, keep the one with less current."
+msgstr "  Близкий второй: {perm} (hall_perm {n}) — проверьте оба через spin, оставьте тот, где ток меньше."
+
+#: bench_gen2.py:153
+msgid "jerks or creeps — wrong hall order"
+msgstr "дёргается или ползёт — неверный порядок Холлов"
+
+#: bench_gen2.py:159
+msgid "autostop: wheel stands still at high current, at {t:.2f} s"
+msgstr "автостоп: колесо стоит при большом токе, на {t:.2f} с"
+
+#: bench_gen2.py:155
+msgid "almost no current: phases not connected or too little throttle"
+msgstr "тока почти нет: фазы не подключены или мал газ"
+
+#: bench_gen2.py:157
+msgid "current but no rotation — wrong hall order, or the wheel is held"
+msgstr "ток есть, вращения нет — неверный порядок Холлов, или колесо держат"
+
+#: bench_gen2.py:237
+msgid " = layout {names}"
+msgstr " = разводка {names}"
+
+#: profiles.py:72
+msgid "Split board, BENCH: the motor is driven over SWD only (spin), short pulses; hall order search, DC current limit 3 A"
+msgstr "Раздельная плата, СТЕНД: мотор управляется только по SWD (spin), короткие импульсы; поиск порядка Холлов, ограничение тока звена 3 А"
+
+#: profiles.py:74
+msgid "Motor and halls on this board; nothing on the UART headers. Without the debugger's heartbeat the motor is off."
+msgstr "Мотор и Холлы — на этой плате; на разъёмах UART ничего. Без пульса отладчика мотор выключен."

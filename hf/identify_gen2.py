@@ -46,8 +46,28 @@ class Layout:
 def load_layouts(gen2_dir: Path, target: int = TARGET_F130) -> list[Layout]:
     out = []
     for f in sorted((gen2_dir / "HoverBoardGigaDevice" / "Inc" / "defines").glob(f"defines_2-{target}-*.h")):
-        pins = {}
-        for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+        text = f.read_text(encoding="utf-8", errors="replace")
+        local = set(re.findall(r"^\s*#\s*define\s+(\w+)", text, re.M))      # macros this file defines itself
+        pins, defined, stack = {}, set(), []      # stack: is each open #if branch active
+        for line in text.splitlines():
+            d = re.match(r"\s*#\s*(ifdef|ifndef|if|else|elif|endif|define)\b\s*(\w*)", line)
+            if d:
+                kw, name = d.groups()
+                if kw in ("ifdef", "ifndef", "if"):
+                    # macros defined in this file decide; others (MASTER_OR_SINGLE, ...) count as true
+                    on = name in defined if name in local else True
+                    stack.append(True if kw == "if" else (on if kw == "ifdef" else not on))
+                    continue
+                if kw in ("else", "elif") and stack:
+                    stack[-1] = not stack[-1]
+                    continue
+                if kw == "endif" and stack:
+                    stack.pop()
+                    continue
+            if not all(stack):
+                continue
+            if d and d.group(1) == "define":
+                defined.add(d.group(2))
             m = DEFINE_RE.match(line)
             if not m:
                 continue

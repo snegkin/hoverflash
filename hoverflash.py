@@ -128,12 +128,13 @@ def build_parser(cfg: dict) -> argparse.ArgumentParser:
     sp = sub.add_parser("spin", help=_("bench: short throttle pulse (bench profile firmware)"))
     sp.add_argument("--throttle", type=int, default=50, help=_("throttle out of 1000, at most 100 (default 50)"))
     sp.add_argument("--time", type=float, default=1.0, help=_("pulse length, at most 1 s"))
-    sp.add_argument("--perm", type=int, nargs=2, default=[0, 0], metavar=("L", "R"),
-                    help=_("hall order of left/right motor: 0..5 = UVW UWV VUW VWU WUV WVU"))
+    sp.add_argument("--perm", type=int, nargs="+", default=[0, 0], metavar="N",
+                    help=_("hall order of left/right motor: 0..5 = UVW UWV VUW VWU WUV WVU "
+                           "(split board: one value, 0..5 = ABC ACB BAC BCA CAB CBA)"))
     sp.add_argument("--swap", action="store_true",
                     help=_("swap hall connectors between motors (with --search: try only this case)"))
     sp.add_argument("--search", action="store_true", help=_("try all orders and assignments (12 pulses)"))
-    sp.add_argument("--motor", choices=["L", "R"], required=True, help=_("which motor to spin: L or R"))
+    sp.add_argument("--motor", choices=["L", "R"], help=_("which motor to spin: L or R (not for split boards)"))
     sp.add_argument("--save", action="store_true",
                     help=_("with --search: store the found hall order in the board file"))
     sp.add_argument("--rpm-max", type=int, default=60, help=_("autostop above this speed (default 60)"))
@@ -321,7 +322,15 @@ def main() -> int:
                 log.info(_("Recorded in the flashed boards list (test/monitor will find the ELF)."))
         elif args.cmd == "test":
             return diag.print_tests(diag.run_tests(chip, args.elf))
+        elif args.cmd == "spin" and chip.family == "gd32f130":
+            from hf import bench_gen2
+            if args.search:
+                return bench_gen2.search(chip, args.throttle, args.time, rpm_max=args.rpm_max)
+            return bench_gen2.spin(chip, args.throttle, args.time, args.perm[0], rpm_max=args.rpm_max)
         elif args.cmd == "spin":
+            if args.motor is None or len(args.perm) != 2:
+                log.error(_("spin: give --motor L|R and --perm L R"))
+                return 1
             if args.search:
                 return bench.search(chip, args.throttle, args.time, args.motor,
                                     swaps=(1,) if args.swap else (0, 1), rpm_max=args.rpm_max, save=args.save)

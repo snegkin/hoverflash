@@ -66,6 +66,16 @@ PROFILES = {
         "set": {"SLAVE": ""},
         "unset": ["SINGLE", "REMOTE_DUMMY"],
     },
+    "gen2-bench": {
+        "firmware": "gen2",
+        "menu": False,
+        "title": N_("Split board, BENCH: the motor is driven over SWD only (spin), short pulses; "
+                   "hall order search, DC current limit 3 A"),
+        "wiring": N_("Motor and halls on this board; nothing on the UART headers. Without the debugger's "
+                    "heartbeat the motor is off."),
+        "set": {"SINGLE": "", "REMOTE_BENCH": "", "DC_CUR_LIMIT": "3"},
+        "unset": ["MASTER", "SLAVE", "REMOTE_DUMMY", "REMOTE_ADC"],
+    },
     "gen2-idle": {
         "firmware": "gen2",
         "menu": False,
