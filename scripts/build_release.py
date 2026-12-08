@@ -36,7 +36,7 @@ PRUNE = {
              "HoverBoardGigaDevice/BinariesToFlash", "HoverBoardGigaDevice/Listings", "HoverBoardGigaDevice/*.uvprojx",
              "HoverBoardGigaDevice/*.tsc", "HoverBoardGigaDevice/*.tsp", "HoverBoardGigaDevice/*.bat"],
 }
-PREBUILT_EXTRA = {"foc": ["bench"], "gen2": ["gen2-slave"]}     # besides the menu profiles
+PREBUILT_EXTRA = {"foc": ["bench"], "gen2": ["gen2-slave", "gen2-idle"]}     # besides the menu profiles
 
 
 def run(*cmd, **kw):

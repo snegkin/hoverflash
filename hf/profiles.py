@@ -66,6 +66,16 @@ PROFILES = {
         "set": {"SLAVE": ""},
         "unset": ["SINGLE", "REMOTE_DUMMY"],
     },
+    "gen2-idle": {
+        "firmware": "gen2",
+        "menu": False,
+        "title": N_("Split board, first flash: holds the power, motor always off (REMOTE_UART with nothing "
+                   "connected) — checks the power latch, button, LEDs, battery voltage"),
+        "wiring": N_("Nothing: no handles, no second board. The board must stay on after the button is released "
+                    "and turn off with a long press."),
+        "set": {"SINGLE": "", "REMOTE_UART": ""},
+        "unset": ["MASTER", "SLAVE", "REMOTE_DUMMY", "REMOTE_ADC"],
+    },
 }
 
 # Quick command line options -> define

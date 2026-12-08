@@ -2036,3 +2036,19 @@ msgstr ""
 "Самоподхват {pin} — выход, но в 0: прошивка сама питание не держит\n"
 "(нет второй платы пары или нажата кнопка). Проверка: отпустите кнопку —\n"
 "если плата не выключится, самоподхват на другом выводе."
+
+#: chip.py:339
+msgid "unlock not confirmed"
+msgstr "снятие защиты не подтверждено"
+
+#: profiles.py:72
+msgid "Split board, first flash: holds the power, motor always off (REMOTE_UART with nothing connected) — checks the power latch, button, LEDs, battery voltage"
+msgstr "Раздельная плата, первая прошивка: держит питание, мотор всегда выключен (REMOTE_UART, ничего не подключено) — проверка самоподхвата, кнопки, светодиодов, напряжения батареи"
+
+#: profiles.py:74
+msgid "Nothing: no handles, no second board. The board must stay on after the button is released and turn off with a long press."
+msgstr "Ничего: без ручек и без второй платы. Плата должна оставаться включённой после отпускания кнопки и выключаться долгим нажатием."
+
+#: chip.py:311
+msgid "{file} is {kind} firmware, it does not fit {mcu}."
+msgstr "{file} — прошивка {kind}, она не подходит для {mcu}."

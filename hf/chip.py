@@ -1,6 +1,7 @@
 """MCU detection, backup, read protection removal, flash write and verification."""
 
 import hashlib
+import json
 import tempfile
 import time
 from dataclasses import dataclass
@@ -229,6 +230,56 @@ if {$s & 0x14} { echo [format "@@ERROR=write error, STS=0x%08x" $s]; exit }
 echo "@@WRITTEN=1"
 """
 
+# GD32F1x0: the FMC has the STM32F1 FPEC registers and bits, so the AT32 script (mass erase + programming
+# through the debugger) fits as is; GD32F1x0 also takes 32-bit word programming. The watchdogs are frozen
+# while halted (DBG_CTL0 FWDGT_HOLD/WWDGT_HOLD) in case the stock firmware runs one.
+GD32F1X0_FLASH_TCL = "catch { mww 0xE0042004 [expr {[r32 0xE0042004] | 0x300}] }\n" + AT32_FLASH_TCL
+
+# GD32F1x0 read protection off. Not `stm32f1x unlock`: openocd takes the user option bits from OBR in the
+# STM32F1 layout (bits 2..9), on GD32F1x0 they sit in OBSTAT bits 8..15 - it would write garbage into USER
+# (e.g. the hardware watchdog bit). Here: erase the option bytes, write SPC = 0xA5 (no protection) and
+# USER = 0xFF (defaults: software watchdog, no reset on sleep/standby, BOOT1 off), DATA/WP stay erased
+# (= no write protection). Leaving protection mass-erases the main flash; it takes effect after a power cycle.
+GD32F1X0_UNLOCK_TCL = r"""
+set KEY   0x40022004
+set OBKEY 0x40022008
+set STAT  0x4002200C
+set CTL   0x40022010
+proc wait_busy {} {
+  global STAT
+  for {set i 0} {$i < 2000} {incr i} {
+    if {([r32 $STAT] & 1) == 0} { return }
+    sleep 5
+  }
+  echo "@@ERROR=FMC busy timeout"; exit
+}
+catch { mww 0xE0042004 [expr {[r32 0xE0042004] | 0x300}] }
+halt_quiet
+mww $KEY 0x45670123
+mww $KEY 0xCDEF89AB
+if {[r32 $CTL] & 0x80} { echo "@@ERROR=could not unlock the FMC"; exit }
+mww $OBKEY 0x45670123
+mww $OBKEY 0xCDEF89AB
+if {([r32 $CTL] & 0x200) == 0} { echo "@@ERROR=could not unlock the option bytes"; exit }
+mww $STAT 0x34
+mww $CTL 0x220
+mww $CTL 0x260
+wait_busy
+mww $CTL 0x200
+echo "@@OBERASED=1"
+mww $STAT 0x34
+mww $CTL 0x210
+mwh 0x1FFFF800 0x00A5
+wait_busy
+mwh 0x1FFFF802 0x00FF
+wait_busy
+set s [r32 $STAT]
+mww $CTL 0x80
+if {$s & 0x14} { echo [format "@@ERROR=option byte write error, STAT=0x%08x" $s]; exit }
+catch { echo [format "@@OB=0x%08x" [r32 0x1FFFF800]] }
+echo "@@OK=1"
+"""
+
 STM32_FLASH_TCL = r"""
 halt_quiet
 flash probe 0
@@ -253,6 +304,12 @@ def flash(chip: Chip, fw: Path, *, assume_yes: bool, make_backup: bool, backup_d
         raise SystemExit(_("The firmware is larger than the MCU flash."))
     if chip.family == "unknown":
         raise SystemExit(_("MCU not recognised — flashing cancelled."))
+    meta = fw.with_suffix(".json")
+    if meta.exists():                    # built by hoverflash: FOC and Gen2.x run on different MCUs
+        fwkind = json.loads(meta.read_text(encoding="utf-8")).get("firmware", "foc")
+        if (fwkind == "gen2") == chip.foc:
+            raise SystemExit(_("{file} is {kind} firmware, it does not fit {mcu}.").format(
+                file=fw.name, kind="Gen2.x" if fwkind == "gen2" else "FOC", mcu=chip.name))
     if chip.rdp:
         raise SystemExit(_("Read protection is on. First: hoverflash.py unlock --flash FILE "
                            "(erases the stock firmware). If unlock was already done, the board has not been "
@@ -260,7 +317,8 @@ def flash(chip: Chip, fw: Path, *, assume_yes: bool, make_backup: bool, backup_d
     if make_backup:
         backup(chip, None, backup_dir)
     confirm(_("Write {file} ({size} bytes) to {mcu}?").format(file=fw.name, size=len(data), mcu=chip.name), assume_yes)
-    tcl = (AT32_FLASH_TCL if chip.family == "at32f403" else STM32_FLASH_TCL).replace("FWFILE", ocd.tcl_path(fw))
+    tcl = {"at32f403": AT32_FLASH_TCL, "gd32f130": GD32F1X0_FLASH_TCL}.get(chip.family, STM32_FLASH_TCL)
+    tcl = tcl.replace("FWFILE", ocd.tcl_path(fw))
     log.info(_("Erasing and writing (core halted, power held)..."))
     r = ocd.run(tcl, timeout=600)
     if r.get("WRITTEN") != "1":
@@ -276,13 +334,19 @@ def flash(chip: Chip, fw: Path, *, assume_yes: bool, make_backup: bool, backup_d
 
 
 def unlock(chip: Chip, *, assume_yes: bool) -> None:
-    if chip.family not in ("stm32f1", "gd32f1"):        # GD32F130: other option byte layout, not tried yet
+    if chip.family not in ("stm32f1", "gd32f1", "gd32f130"):
         raise SystemExit(_("Unlocking {mcu} is not implemented/tested.").format(mcu=chip.name))
     if chip.rdp is False:
         log.info(_("Protection is already off, nothing to do."))
         return
     confirm(_("Unlocking PERMANENTLY erases the whole flash (the stock firmware). Continue?"), assume_yes)
-    ocd.run("halt_quiet\nstm32f1x unlock 0\necho @@OK=1\n", timeout=120)
+    if chip.family == "gd32f130":
+        r = ocd.run(GD32F1X0_UNLOCK_TCL, timeout=120)
+        if r.get("OK") != "1":
+            raise ocd.OpenOCDError(_("unlock not confirmed"), ocd.last_log())
+        log.debug(f"option bytes: {r.get('OB')}")
+    else:
+        ocd.run("halt_quiet\nstm32f1x unlock 0\necho @@OK=1\n", timeout=120)
     log.info(_("Protection removed, flash erased. The new settings take effect after a power cycle."))
 
 
