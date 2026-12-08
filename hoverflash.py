@@ -292,6 +292,10 @@ def main() -> int:
         chip = chipmod.probe_wait(args.wait)
         log.info(chip.describe() + "\n")
         if args.cmd == "identify":
+            if chip.family == "gd32f130":
+                from hf import identify_gen2
+                gen2 = Path(cfg["gen2_dir"]).expanduser() if "gen2_dir" in cfg else buildmod.DEFAULT_GEN2_DIR
+                return identify_gen2.identify(chip, gen2)
             return identify.identify(chip)
         if args.cmd == "backup":
             chipmod.backup(chip, args.output, args.backup_dir)

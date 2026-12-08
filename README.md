@@ -118,7 +118,8 @@ the firmware (`gen2/HoverBoardGigaDevice/Inc/defines/defines_2-T-L.h`).
 
 `gen2-master`: handles on PA2 (speed) and PA3 (steering) of the master-slave header, powered from 3.3 V;
 the slave hangs on the master's spare UART header PB6/PB7. The cart logic (throttle + brake, reverse) is
-not there yet. `probe`, `flash`, `identify`, `test` do not know GD32F130 yet.
+not there yet. `probe` and `identify` know GD32F130 (`identify` compares the pins of the running stock
+firmware with the Gen2.x 2.1.x layouts); `unlock`, `flash`, `test` do not yet.
 
 ## Wiring
 

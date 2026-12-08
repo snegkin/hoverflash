@@ -19,7 +19,7 @@ STM32F1_DEVIDS = {
 
 @dataclass
 class Chip:
-    family: str          # "stm32f1" | "gd32f1" | "at32f403" | "unknown"
+    family: str          # "stm32f1" | "gd32f1" | "gd32f130" | "at32f403" | "unknown"
     name: str
     core: str
     dbgmcu: int
@@ -34,6 +34,11 @@ class Chip:
         """FOC BOARD_VARIANT for the boards we know."""
         return 2 if self.family == "at32f403" else 0
 
+    @property
+    def foc(self) -> bool:
+        """FOC firmware runs on it (GD32F130 split boards take Gen2.x)."""
+        return self.family in ("stm32f1", "gd32f1", "at32f403")
+
     def describe(self) -> str:
         fl = _("{kb} KB").format(kb=self.flash_kb) if self.flash_kb else _("unknown")
         rdp = {True: _("ON"), False: _("off"), None: _("unknown")}[self.rdp]
@@ -44,10 +49,11 @@ class Chip:
                  "DBGMCU ID:   0x{dbgmcu:08x}\n"
                  "Flash:       {flash}\n"
                  "Read prot.:  {rdp}\n"
-                 "UID:         {uid}\n"
-                 "FOC variant: BOARD_VARIANT={variant}").format(
+                 "UID:         {uid}\n").format(
             stlink=self.stlink or "?", name=self.name, core=self.core, vendor=self.vendor, dbgmcu=self.dbgmcu,
-            flash=fl, rdp=rdp, uid=self.uid or "—", variant=self.board_variant)
+            flash=fl, rdp=rdp, uid=self.uid or "—") + (
+            _("FOC variant: BOARD_VARIANT={variant}").format(variant=self.board_variant) if self.foc
+            else _("Firmware:    Gen2.x (split boards, one per motor)"))
 
 
 def probe() -> Chip:
@@ -59,6 +65,10 @@ try32 OBR 0x4002201C
 try32 UID0 0x1FFFF7E8
 try32 UID1 0x1FFFF7EC
 try32 UID2 0x1FFFF7F0
+try32 F1X0_UID0 0x1FFFF7AC
+try32 F1X0_UID1 0x1FFFF7B0
+try32 F1X0_UID2 0x1FFFF7B4
+try32 F1X0_GPIOA 0x48000000
 try32 PID4 0xE00FFFD0
 try32 PID1 0xE00FFFE4
 try32 PID2 0xE00FFFE8
@@ -90,7 +100,17 @@ try32 PID2 0xE00FFFE8
     uids = [val(k) for k in ("UID0", "UID1", "UID2")]
     uid = None if None in uids else "".join(f"{u:08x}" for u in uids)
 
-    if (dbg & 0xFFFF0000) == 0x70050000 and core == "Cortex-M4":
+    # GD32F1x0 reports the same DBG ID as GD32F103 (0x13030410); it has the GPIOs on AHB at 0x48000000
+    # (a bus error on F103: nothing there) and the UID at 0x1FFFF7AC.
+    f1x0 = (core == "Cortex-M3" and vendor == "GigaDevice" and val("F1X0_GPIOA") not in (None, 0)
+            and val("UID0") in (None, 0xFFFFFFFF))
+    if f1x0:
+        uids = [val(k) for k in ("F1X0_UID0", "F1X0_UID1", "F1X0_UID2")]
+        uid = None if None in uids else "".join(f"{u:08x}" for u in uids)
+
+    if f1x0:
+        family, name = "gd32f130", "GD32F130/150 (GD32F1x0)"
+    elif (dbg & 0xFFFF0000) == 0x70050000 and core == "Cortex-M4":
         family, name = "at32f403", f"Artery AT32F403 (PID 0x{dbg:08x})"
     elif core == "Cortex-M3" and (dbg & 0xFFF) in STM32F1_DEVIDS:
         dens = STM32F1_DEVIDS[dbg & 0xFFF]
@@ -256,7 +276,7 @@ def flash(chip: Chip, fw: Path, *, assume_yes: bool, make_backup: bool, backup_d
 
 
 def unlock(chip: Chip, *, assume_yes: bool) -> None:
-    if chip.family not in ("stm32f1", "gd32f1"):
+    if chip.family not in ("stm32f1", "gd32f1"):        # GD32F130: other option byte layout, not tried yet
         raise SystemExit(_("Unlocking {mcu} is not implemented/tested.").format(mcu=chip.name))
     if chip.rdp is False:
         log.info(_("Protection is already off, nothing to do."))

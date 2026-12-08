@@ -821,28 +821,6 @@ msgstr "ВКЛЮЧЕНА"
 msgid "off"
 msgstr "выключена"
 
-#: chip.py:40
-msgid ""
-"ST-Link:     {stlink}\n"
-"MCU:         {name}\n"
-"Core:        {core}\n"
-"Vendor:      {vendor} (from the debug ROM table)\n"
-"DBGMCU ID:   0x{dbgmcu:08x}\n"
-"Flash:       {flash}\n"
-"Read prot.:  {rdp}\n"
-"UID:         {uid}\n"
-"FOC variant: BOARD_VARIANT={variant}"
-msgstr ""
-"ST-Link:     {stlink}\n"
-"МК:          {name}\n"
-"Ядро:        {core}\n"
-"Производ.:   {vendor} (по ROM-таблице отладки)\n"
-"DBGMCU ID:   0x{dbgmcu:08x}\n"
-"Флеш:        {flash}\n"
-"Защита чт.:  {rdp}\n"
-"UID:         {uid}\n"
-"FOC вариант: BOARD_VARIANT={variant}"
-
 #: chip.py:102
 msgid "unknown MCU"
 msgstr "неизвестный МК"
@@ -1946,3 +1924,115 @@ msgstr "{pkg}: неожиданное содержимое архива"
 #: errors.py:14
 msgid "Linux: install the udev rules and replug the adapter — from the release: sudo cp tools/xpack-openocd-*/openocd/contrib/60-openocd.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules (the openocd package installs them too). Windows: the ST-Link driver (STSW-LINK009) or WinUSB via Zadig."
 msgstr "Linux: установите udev-правила и переподключите адаптер — из релиза: sudo cp tools/xpack-openocd-*/openocd/contrib/60-openocd.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules (пакет openocd ставит их сам). Windows: драйвер ST-Link (STSW-LINK009) или WinUSB через Zadig."
+
+#: chip.py:56
+msgid "Firmware:    Gen2.x (split boards, one per motor)"
+msgstr "Прошивка:    Gen2.x (раздельные платы, по одной на мотор)"
+
+#: chip.py:45
+msgid ""
+"ST-Link:     {stlink}\n"
+"MCU:         {name}\n"
+"Core:        {core}\n"
+"Vendor:      {vendor} (from the debug ROM table)\n"
+"DBGMCU ID:   0x{dbgmcu:08x}\n"
+"Flash:       {flash}\n"
+"Read prot.:  {rdp}\n"
+"UID:         {uid}\n"
+msgstr ""
+"ST-Link:     {stlink}\n"
+"МК:          {name}\n"
+"Ядро:        {core}\n"
+"Производ.:   {vendor} (по ROM-таблице отладки)\n"
+"DBGMCU ID:   0x{dbgmcu:08x}\n"
+"Флеш:        {flash}\n"
+"Защита чт.:  {rdp}\n"
+"UID:         {uid}\n"
+
+#: chip.py:55
+msgid "FOC variant: BOARD_VARIANT={variant}"
+msgstr "FOC вариант: BOARD_VARIANT={variant}"
+
+#: identify_gen2.py:24
+msgid "bridge"
+msgstr "мост"
+
+#: identify_gen2.py:24
+msgid "hall"
+msgstr "Холл"
+
+#: identify_gen2.py:24
+msgid "ADC"
+msgstr "АЦП"
+
+#: identify_gen2.py:24
+msgid "UART"
+msgstr "UART"
+
+#: identify_gen2.py:25
+msgid "output"
+msgstr "выход"
+
+#: identify_gen2.py:25
+msgid "input"
+msgstr "вход"
+
+#: identify_gen2.py:126
+msgid "Match with the Gen2.x layouts for GD32F130 (2.1.x):"
+msgstr "Совпадение с разводками Gen2.x для GD32F130 (2.1.x):"
+
+#: identify_gen2.py:155
+msgid ""
+"\n"
+"Result: no layout matches confidently. Do not flash Gen2.x before the pins are checked."
+msgstr ""
+"\n"
+"Итог: уверенно не подходит ни одна разводка. Gen2.x не прошивать, пока выводы не сверены."
+
+#: identify_gen2.py:150
+msgid "The hall order cannot be seen from the pin modes — it is found on the motor."
+msgstr "Порядок Холлов по режимам выводов не виден — его находят на моторе."
+
+#: identify_gen2.py:131
+msgid ""
+"\n"
+"Layout {name} in detail:"
+msgstr ""
+"\n"
+"Разводка {name} подробно:"
+
+#: identify_gen2.py:112
+msgid "No Gen2.x layouts found in {path} (Inc/defines/defines_2-1-*.h)."
+msgstr "В {path} не найдены разводки Gen2.x (Inc/defines/defines_2-1-*.h)."
+
+#: identify_gen2.py:133
+msgid "  {mark} {pin:5} {name:30} {role:13} expected {want:6} got {got}"
+msgstr "  {mark} {pin:5} {name:30} {role:13} ожидалось {want:6} есть {got}"
+
+#: identify_gen2.py:138
+msgid ""
+"\n"
+"The power latch {pin} is an output but 0: the firmware does not hold the power itself\n"
+"(a slave board without its master, or the button is held). Check: release the button —\n"
+"if the board stays on, the latch is another pin."
+msgstr ""
+"\n"
+"Самоподхват {pin} — выход, но в 0: прошивка сама питание не держит\n"
+"(ведомая плата без ведущей или нажата кнопка). Проверка: отпустите кнопку —\n"
+"если плата не выключится, самоподхват на другом выводе."
+
+#: identify_gen2.py:143
+msgid ""
+"\n"
+"Result: the pins fit {n} layouts equally: {names}. They differ in:"
+msgstr ""
+"\n"
+"Итог: выводы одинаково подходят к {n} разводкам: {names}. Различия:"
+
+#: identify_gen2.py:153
+msgid ""
+"\n"
+"Result: layout {name}. Board file: layout = \"{name}\"; the stock firmware's pins agree."
+msgstr ""
+"\n"
+"Итог: разводка {name}. В файле платы: layout = \"{name}\"; выводы заводской прошивки совпадают."

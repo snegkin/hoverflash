@@ -1,0 +1,33 @@
+{
+ "chip": "GD32F130 TT-SD2.2 slave, stock firmware, button held",
+ "regs": {
+  "A_CTL": "0x692a3fa5",
+  "A_OMODE": "0x00000000",
+  "A_PUD": "0x24001570",
+  "A_ISTAT": "0x0000400c",
+  "A_OCTL": "0x00000000",
+  "A_AFSEL0": "0x00001100",
+  "A_AFSEL1": "0x00000222",
+  "B_CTL": "0xaa15a55f",
+  "B_OMODE": "0x00000300",
+  "B_PUD": "0x00004000",
+  "B_ISTAT": "0x0000ffc0",
+  "B_OCTL": "0x0000e700",
+  "B_AFSEL0": "0x00000000",
+  "B_AFSEL1": "0x22220000",
+  "C_CTL": "0x04000000",
+  "C_OMODE": "0x00000000",
+  "C_PUD": "0x00000000",
+  "C_ISTAT": "0x0000dfff",
+  "C_OCTL": "0x00000000",
+  "C_AFSEL0": "0x00000000",
+  "C_AFSEL1": "0x00000000",
+  "F_CTL": "0x00000000",
+  "F_OMODE": "0x00000000",
+  "F_PUD": "0x00000000",
+  "F_ISTAT": "0x000000b3",
+  "F_OCTL": "0x00000000",
+  "F_AFSEL0": "0x00000000",
+  "F_AFSEL1": "0x00000000"
+ }
+}
