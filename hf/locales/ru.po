@@ -2332,3 +2332,19 @@ msgstr "Раздельная плата, ВЕДУЩАЯ: тележка с ру�
 #: profiles.py:55
 msgid "Master-slave header of the master: brake → PA2, throttle → PA3, handles powered from 3.3 V of the SWD header (NOT 5/15 V of that header!). The slave is connected to the master's spare UART header PB6/PB7 (TX↔RX crossed). Calibrate the handles before the first ride."
 msgstr "Разъём связи ведущей: тормоз → PA2, газ → PA3, питание ручек — 3.3 В с разъёма SWD (НЕ 5/15 В этого разъёма!). Ведомая подключается к запасному разъёму UART ведущей PB6/PB7 (TX↔RX крест-накрест). Перед первым проездом откалибруйте ручки."
+
+#: options.py:176
+msgid "Bridges off when parked"
+msgstr "Выключать мосты на стоянке"
+
+#: options.py:176
+msgid "s"
+msgstr "с"
+
+#: options.py:177
+msgid "Standing still with both handles released: after this time both bridges are switched off — the idle current (~70 mA per board, warm heatsink) drops to ~0 and the wheels roll freely. Any handle or the wheel starting to turn switches them on again. 0 = never."
+msgstr "Тележка стоит, обе ручки отпущены: через это время мосты обеих плат выключаются — ток покоя (~70 мА на плату, тёплый радиатор) падает почти до нуля, колёса катятся свободно. Любая ручка или начавшее крутиться колесо включает их снова. 0 — не выключать."
+
+#: options.py:181
+msgid "only with the cart handles"
+msgstr "только с ручками тележки"

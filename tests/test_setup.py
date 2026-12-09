@@ -57,6 +57,12 @@ class OptionsTest(unittest.TestCase):
         slave, slave_unsets = opts.config_edits("gen2", "gen2-master", "gen2-slave", sel)
         self.assertNotIn("PILOT_CART", slave)                   # the slave has no handles
         self.assertNotIn("PILOT_CART", slave_unsets)
+        self.assertEqual(sets["CART_IDLE_OFF_MS"], "10000")      # = the default of Inc/PilotCart.h
+        sets, _ = opts.config_edits("gen2", "gen2-master", "gen2-master", dict(sel, g2_park_off=0))
+        self.assertEqual(sets["CART_IDLE_OFF_MS"], "0")
+        self.assertNotIn("CART_IDLE_OFF_MS", slave)
+        self.assertIsNotNone(opts.status(opts.BY_KEY["g2_park_off"], "gen2", "gen2-master",
+                                         dict(sel, g2_handles="speed_steer")))
 
 
     def test_power_key(self):

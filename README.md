@@ -120,8 +120,9 @@ the firmware (`gen2/HoverBoardGigaDevice/Inc/defines/defines_2-T-L.h`).
 on PA2, throttle on PA3 of the master-slave header, handles powered from 3.3 V of the SWD header; the slave hangs on
 the master's spare UART header PB6/PB7 (move the stock cable there, all 4 wires, TX↔RX crossed). Releasing the
 throttle slows the cart down (PWM 0 shorts the phases), the brake pushes against the motion and fades out at
-standstill, a double brake press at standstill toggles reverse (it beeps in reverse). The original Gen2.x mode
-(speed + steering) is in the `setup` menu.
+standstill, a double brake press at standstill toggles reverse (it beeps in reverse). Parked (handles released, wheel still) for 10 s, both bridges
+switch off: the idle current of ~70 mA per board drops to ~0 and the wheels roll freely; the time is in the `setup`
+menu. The original Gen2.x mode (speed + steering) is in the `setup` menu too.
 
 Handle calibration uses the Gen2.x config mode: power on the master holding the button for more than 2 s (it
 beeps), release; then 5 s steps with a 2 s melody between them: both handles released → brake fully pressed →

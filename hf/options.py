@@ -173,6 +173,13 @@ OPTIONS: list[Option] = [
                     ("speed_steer", N_("speed (PA2) and steering (PA3), as in Gen2.x"))],
            firmware=("gen2",), profiles=("gen2-master",), missing=N_("the handles are read by the master"),
            defines=lambda v, sel: ({"PILOT_CART": ""}, []) if v == "cart" else ({}, ["PILOT_CART"])),
+    Option("g2_park_off", N_("Bridges off when parked"), "int", 10, lo=0, hi=600, unit=N_("s"),
+           help=N_("Standing still with both handles released: after this time both bridges are switched off — "
+                   "the idle current (~70 mA per board, warm heatsink) drops to ~0 and the wheels roll freely. "
+                   "Any handle or the wheel starting to turn switches them on again. 0 = never."),
+           firmware=("gen2",), profiles=("gen2-master",), missing=N_("set on the master"),
+           unavailable=lambda sel: None if sel.get("g2_handles", "cart") == "cart" else N_("only with the cart handles"),
+           defines=lambda v, sel: ({"CART_IDLE_OFF_MS": str(v * 1000)}, [])),
     Option("g2_motor", N_("Motor control"), "choice", "sine",
            choices=[("sine", N_("sinusoidal: quiet")), ("bc", N_("block commutation: louder"))],
            firmware=("gen2",),
