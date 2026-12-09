@@ -45,6 +45,19 @@ class OptionsTest(unittest.TestCase):
         self.assertIn("BLDC_BC", slave)
         self.assertIn("BLDC_SINE", slave_unsets)
 
+    def test_gen2_cart_handles(self):
+        from hf.profiles import PROFILES
+        sel = opts.defaults("gen2", "gen2-master")
+        self.assertEqual(sel["g2_handles"], "cart")            # default = the profile itself (same binary)
+        self.assertIn("PILOT_CART", PROFILES["gen2-master"]["set"])
+        sets, _ = opts.config_edits("gen2", "gen2-master", "gen2-master", sel)
+        self.assertIn("PILOT_CART", sets)
+        _, unsets = opts.config_edits("gen2", "gen2-master", "gen2-master", dict(sel, g2_handles="speed_steer"))
+        self.assertIn("PILOT_CART", unsets)
+        slave, slave_unsets = opts.config_edits("gen2", "gen2-master", "gen2-slave", sel)
+        self.assertNotIn("PILOT_CART", slave)                   # the slave has no handles
+        self.assertNotIn("PILOT_CART", slave_unsets)
+
 
     def test_power_key(self):
         for fw, prof, key in (("foc", "hovercar", "power"), ("gen2", "gen2-master", "g2_power")):

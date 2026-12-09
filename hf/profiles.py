@@ -50,12 +50,12 @@ PROFILES = {
     # --- Gen2.x split boards: one board per motor; the master reads the inputs and drives the slave over UART
     "gen2-master": {
         "firmware": "gen2",
-        "title": N_("Split board, MASTER: two potentiometers/hall handles as speed and steering (REMOTE_ADC). "
-                   "Not the cart logic yet"),
-        "wiring": N_("Master-slave header of the master: speed → PA2, steering → PA3, handles powered from 3.3 V of the "
+        "title": N_("Split board, MASTER: cart with hall brake and throttle handles (REMOTE_ADC + PILOT_CART): "
+                   "reverse by a double brake press at standstill, slows down when the throttle is released"),
+        "wiring": N_("Master-slave header of the master: brake → PA2, throttle → PA3, handles powered from 3.3 V of the "
                     "SWD header (NOT 5/15 V of that header!). The slave is connected to the master's spare UART "
                     "header PB6/PB7 (TX↔RX crossed). Calibrate the handles before the first ride."),
-        "set": {"MASTER": "", "REMOTE_ADC": ""},
+        "set": {"MASTER": "", "REMOTE_ADC": "", "PILOT_CART": ""},
         "unset": ["SINGLE", "REMOTE_DUMMY"],
     },
     "gen2-slave": {

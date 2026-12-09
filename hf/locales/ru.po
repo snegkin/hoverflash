@@ -1497,14 +1497,6 @@ msgstr "в Gen2.x нет разводки {layout} (Inc/defines/defines_2-{t}-{l
 msgid "profile {profile} is for {fw} boards, board {board} needs {bfw}; profiles for it: {fit}"
 msgstr "профиль {profile} — для плат {fw}, плате {board} нужна {bfw}; профили для неё: {fit}"
 
-#: profiles.py:51
-msgid "Split board, MASTER: two potentiometers/hall handles as speed and steering (REMOTE_ADC). Not the cart logic yet"
-msgstr "Раздельная плата, ВЕДУЩАЯ: два потенциометра/Холл-ручки как скорость и руление (REMOTE_ADC). Логики тележки пока нет"
-
-#: profiles.py:53
-msgid "Master-slave header of the master: speed → PA2, steering → PA3, handles powered from 3.3 V of the SWD header (NOT 5/15 V of that header!). The slave is connected to the master's spare UART header PB6/PB7 (TX↔RX crossed). Calibrate the handles before the first ride."
-msgstr "Разъём связи ведущей платы: скорость → PA2, руление → PA3, питание ручек 3.3 В с SWD-разъёма (НЕ 5/15 В этого разъёма!). Ведомая подключается к запасному UART-разъёму ведущей PB6/PB7 (TX↔RX накрест). Перед первой поездкой откалибровать ручки."
-
 #: profiles.py:61
 msgid "Split board, SLAVE: driven by the master over UART"
 msgstr "Раздельная плата, ВЕДОМАЯ: управляется ведущей по UART"
@@ -1613,10 +1605,6 @@ msgstr "Выключаться при простое"
 msgid "Handles"
 msgstr "Ручки"
 
-#: options.py:151
-msgid "Separate brake handle, reverse, braking on release"
-msgstr "Отдельная ручка тормоза, задний ход, торможение при отпускании"
-
 #: options.py:158
 msgid "The speed handle sets"
 msgstr "Ручка скорости задаёт"
@@ -1681,10 +1669,6 @@ msgstr "мин"
 msgid "the handles are read by the master"
 msgstr "ручки читает ведущая плата"
 
-#: options.py:153
-msgid "Gen2.x has no cart logic yet (planned in the fork via PILOT_USER)"
-msgstr "в Gen2.x пока нет логики тележки (планируется в форке через PILOT_USER)"
-
 #: options.py:160 options.py:163 options.py:170
 msgid "set on the master"
 msgstr "задаётся на ведущей"
@@ -1748,10 +1732,6 @@ msgstr "блочная коммутация: только режим по нап
 #: options.py:128
 msgid "only with FOC motor control"
 msgstr "только с управлением FOC"
-
-#: options.py:149
-msgid "speed (PA2) and steering (PA3), REMOTE_ADC"
-msgstr "скорость (PA2) и руление (PA3), REMOTE_ADC"
 
 #: options.py:155
 msgid "sinusoidal: quiet"
@@ -2336,3 +2316,19 @@ msgstr ""
 #: chip.py:373
 msgid "The MCU did not confirm the reset (RCC_CSR={csr}). If the firmware does not run, switch the board off and on."
 msgstr "МК не подтвердил сброс (RCC_CSR={csr}). Если прошивка не работает — выключите и включите плату."
+
+#: options.py:172
+msgid "cart: brake (PA2) and throttle (PA3); reverse by a double brake press at standstill"
+msgstr "тележка: тормоз (PA2) и газ (PA3); задний ход — двойное нажатие тормоза на месте"
+
+#: options.py:173
+msgid "speed (PA2) and steering (PA3), as in Gen2.x"
+msgstr "скорость (PA2) и руление (PA3), как в Gen2.x"
+
+#: profiles.py:53
+msgid "Split board, MASTER: cart with hall brake and throttle handles (REMOTE_ADC + PILOT_CART): reverse by a double brake press at standstill, slows down when the throttle is released"
+msgstr "Раздельная плата, ВЕДУЩАЯ: тележка с ручками тормоза и газа на датчиках Холла (REMOTE_ADC + PILOT_CART): задний ход — двойное нажатие тормоза на месте, при отпускании газа тормозит сама"
+
+#: profiles.py:55
+msgid "Master-slave header of the master: brake → PA2, throttle → PA3, handles powered from 3.3 V of the SWD header (NOT 5/15 V of that header!). The slave is connected to the master's spare UART header PB6/PB7 (TX↔RX crossed). Calibrate the handles before the first ride."
+msgstr "Разъём связи ведущей: тормоз → PA2, газ → PA3, питание ручек — 3.3 В с разъёма SWD (НЕ 5/15 В этого разъёма!). Ведомая подключается к запасному разъёму UART ведущей PB6/PB7 (TX↔RX крест-накрест). Перед первым проездом откалибруйте ручки."

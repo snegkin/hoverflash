@@ -103,7 +103,7 @@ What is where on each board (connectors, SWD, buzzer, LED, what was verified) is
 | gd32  | GD32F103RCT6  | 0 | Same pinout as stm32; SWD IDCODE 0x2ba01477. |
 | at32  | AT32F403 (Cortex-M4) | 2 | Power latch PC9, active buzzer PA15, no LED. Halls of the far wheel (long cable) PB3/PB4/PB5 (not PB5-7!), of the near one PC10-12. Current offsets are calibrated with the bridge on. Flash is written through registers (openocd does not know AT32). Motors verified. |
 | gd32b | GD32F103RCT6, other pinout | 3 | Latch PC13, button PC14, buzzer PC15, battery PC0, halls PB6-8 and PC9/PC10/PA12, DC current PA1/PC2. `probe` cannot tell it from gd32, so name the board explicitly. SWD header: GND, 3V3, SWDIO, SWCLK. Motors verified. |
-| tt-sd22 | GD32F130C8T6 ×2 | — | Split board pair TT-SD2.2, Gen2.x layout 2.1.1. Builds only so far: not flashed, layout from photos. |
+| tt-sd22 | GD32F130C8T6 ×2 | — | Split board pair TT-SD2.2, Gen2.x layout 2.1.1. Power latch, buzzer, battery, motors on the bench and master ↔ slave link verified; riding with handles not yet. |
 
 ## Split boards (Gen2.x)
 
@@ -116,9 +116,18 @@ the firmware (`gen2/HoverBoardGigaDevice/Inc/defines/defines_2-T-L.h`).
 ./hoverflash.py build gen2-slave  --board tt-sd22   # → firmware/gen2-slave_tt-sd22.bin
 ```
 
-`gen2-master`: handles on PA2 (speed) and PA3 (steering) of the master-slave header, powered from 3.3 V;
-the slave hangs on the master's spare UART header PB6/PB7. The cart logic (throttle + brake, reverse) is
-not there yet. For GD32F130 `probe`, `identify` (compares the pins of the running stock firmware with the
+`gen2-master` is the cart (`PILOT_CART` in the Gen2.x fork, the same logic as VARIANT_HOVERCAR in FOC): brake handle
+on PA2, throttle on PA3 of the master-slave header, handles powered from 3.3 V of the SWD header; the slave hangs on
+the master's spare UART header PB6/PB7 (move the stock cable there, all 4 wires, TX↔RX crossed). Releasing the
+throttle slows the cart down (PWM 0 shorts the phases), the brake pushes against the motion and fades out at
+standstill, a double brake press at standstill toggles reverse (it beeps in reverse). The original Gen2.x mode
+(speed + steering) is in the `setup` menu.
+
+Handle calibration uses the Gen2.x config mode: power on the master holding the button for more than 2 s (it
+beeps), release; then 5 s steps with a 2 s melody between them: both handles released → brake fully pressed →
+brake released → throttle fully pressed → throttle released. It is stored in flash; the motors stay off meanwhile.
+
+For GD32F130 `probe`, `identify` (compares the pins of the running stock firmware with the
 Gen2.x 2.1.x layouts), `unlock`, `flash`, `spin` (with the `gen2-bench` firmware) and `calibrate-battery` work;
 `test` and `monitor` are FOC only.
 
@@ -213,8 +222,8 @@ and saves the registers to `logs/`.
 does: what happens when the throttle is released (engine-like braking, coasting, adjustable electric
 brake, speed control), standstill hold, driving modes at power-on, motor control type, current and
 speed limits, battery cells, beeps, auto power-off. Only what the board's firmware and the chosen handles
-offer is listed; the rest is shown as "not available here" with the reason (e.g. Gen2.x has no separate
-brake handle and reverse yet).
+offer is listed; the rest is shown as "not available here" with the reason (e.g. Gen2.x has no adjustable
+electric brake).
 
 **Power: button or ignition key.** The default is the power button: the board switches on by the button, holds
 its power itself (self-hold) and switches off by the button or when idle. "Ignition key" (`POWER_KEY` in both
