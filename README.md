@@ -189,7 +189,7 @@ Step by step (a real session with the command output, in Russian: [example.md](e
    Prebuilt firmware for the known boards is in the release too (`firmware/` in the archive).
 7. **Riding firmware**: `build hovercar --board NAME`, or your own behaviour: `setup` → `build --setup NAME`.
    **Flash it only with the handles connected**: floating ADC inputs read as 60–90 % throttle.
-   Handles go to the left hall cable: brake PA2, throttle PA3, powered from **3.3 V** (not 5 or 15 V).
+   Handles go to the left sideboard cable (4 wires, next to the long hall cable): brake PA2, throttle PA3, powered from **3.3 V** (not 5 or 15 V).
 8. **`test`**: self-test: main loop, power, current and hall sensors, handles.
 
    `flash` over running FOC sometimes fails ("timeout waiting for algorithm", seen on GD32F103): the flash is
