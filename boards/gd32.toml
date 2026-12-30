@@ -1,8 +1,7 @@
 # Board description for hoverflash (FOC build with BOARD_CUSTOM). Edit: hoverflash.py board set gd32 ...
 title = "GD32F103RCT6, standard pinout (FOC variant 0)"
 mcu = "gd32f1"
-variant = 0   # matching FOC BOARD_VARIANT (build comparison)
-notes = "same pinout as stm32; not met on our boards"
+notes = "same pinout as stm32; board UID 5530236f (2026-12-30): stock firmware read the button PA1 via ADC, as on stm32"
 
 [pins]
 latch      = "PA5"     # power latch (output, 1 = hold)
@@ -22,8 +21,8 @@ buzzer_active          = false   # active buzzer (own oscillator): drive a level
 cur_calib_zero_vector  = false   # calibrate current offsets with the bridge on (AT32: phantom current otherwise)
 
 [battery]   # calibration: hoverflash.py calibrate-battery --volts V
-calib_voltage = 39.70
-calib_adc     = 1492
+calib_voltage = 37.19
+calib_adc     = 1477
 
 [drive]     # direction: forward throttle turns the left wheel counter-clockwise seen from outside, the right one clockwise
 invert_left  = false
