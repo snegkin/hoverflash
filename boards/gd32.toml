@@ -21,8 +21,8 @@ buzzer_active          = false   # active buzzer (own oscillator): drive a level
 cur_calib_zero_vector  = false   # calibrate current offsets with the bridge on (AT32: phantom current otherwise)
 
 [battery]   # calibration: hoverflash.py calibrate-battery --volts V
-calib_voltage = 37.19
-calib_adc     = 1477
+calib_voltage = 42.00
+calib_adc     = 1668
 
 [drive]     # direction: forward throttle turns the left wheel counter-clockwise seen from outside, the right one clockwise
 invert_left  = false
