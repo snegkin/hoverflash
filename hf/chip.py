@@ -346,7 +346,7 @@ def flash(chip: Chip, fw: Path, *, assume_yes: bool, make_backup: bool, backup_d
     if not ok:
         # The write over the running firmware failed and the flash is (partly) erased: nothing to lose now.
         # Again after a full reset - it releases the power latch, so the button has to hold the power.
-        log.warning(_("The write over the running firmware failed; the flash is erased now.\n"
+        log.warn(_("The write over the running firmware failed; the flash is erased now.\n"
                       "HOLD the power button (or keep the key on): in 5 s the MCU is reset and the write repeated."))
         time.sleep(5)
         r = ocd.run(tcl.replace("halt_quiet", "reset halt"), timeout=600)
@@ -370,7 +370,7 @@ def restart(fw: Path | None = None) -> None:
     if csr == "ERR":
         return
     if not int(csr, 16) & (1 << 28):
-        log.warning(_("The MCU did not confirm the reset (RCC_CSR={csr}). If the firmware does not run, "
+        log.warn(_("The MCU did not confirm the reset (RCC_CSR={csr}). If the firmware does not run, "
                       "switch the board off and on.").format(csr=csr))
         return
     elf = fw.with_suffix(".elf") if fw else None
@@ -389,7 +389,7 @@ def restart(fw: Path | None = None) -> None:
     except ocd.OpenOCDError:
         return
     if "ERR" not in (r.get("A"), r.get("B")) and r.get("A") == r.get("B"):
-        log.warning(_("The firmware does not reach its main loop after the reset (the power button is held or\n"
+        log.warn(_("The firmware does not reach its main loop after the reset (the power button is held or\n"
                       "shorted? FOC waits for its release). If the button is released, switch the board off and on."))
 
 
