@@ -3,6 +3,7 @@
 import hashlib
 import json
 import tempfile
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -312,6 +313,49 @@ def confirm(question: str, assume_yes: bool) -> None:
         raise SystemExit(_("Cancelled."))
 
 
+F1_GPIO_IDR = {"A": 0x40010808, "B": 0x40010C08, "C": 0x40011008, "D": 0x40011408}   # STM32F1/GD32F1/AT32F403
+
+
+def _button_pin(fw: Path) -> str | None:
+    """Power button pin of the board this FOC firmware was built for (from its .json), or None."""
+    meta = fw.with_suffix(".json")
+    try:
+        m = json.loads(meta.read_text(encoding="utf-8"))
+        if m.get("firmware", "foc") != "foc" or "POWER_KEY" in m.get("set", {}):
+            return None                               # Gen2.x pins live in its layout; with a key it is analog
+        import tomllib
+        pin = tomllib.loads(m.get("board_file", "")).get("pins", {}).get("button")
+    except (OSError, ValueError):
+        return None
+    return pin if pin and pin[:2] in ("PA", "PB", "PC", "PD") else None
+
+
+def _wait_power_held(fw: Path, timeout: float = 60) -> None:
+    """Before a reset that releases the power latch: wait until the power button is held.
+    Reads the button pin over SWD when the board is known; else asks for Enter (or waits 10 s without a terminal)."""
+    pin = _button_pin(fw)
+    if pin:
+        addr, bit = F1_GPIO_IDR[pin[1]], int(pin[2:])
+        log.info(_("Waiting for the power button ({pin}) to be held, up to {s} s...").format(pin=pin, s=int(timeout)))
+        t_end, held = time.monotonic() + timeout, 0
+        while time.monotonic() < t_end:
+            try:
+                v = ocd.run(f"tryN B 0x{addr:08x} 32 1\n", timeout=20).get("B", "ERR")
+            except ocd.OpenOCDError:
+                v = "ERR"
+            held = held + 1 if v != "ERR" and (int(v, 0) >> bit) & 1 else 0
+            if held >= 2:                              # pressed on two reads in a row
+                log.info(_("The button is held. Keep holding it until \"Done\"."))
+                return
+            time.sleep(0.3)
+        raise SystemExit(_("The power button was not held — the write was not repeated. The flash is erased: "
+                           "power the board holding the button and flash again."))
+    if sys.stdin.isatty():
+        input(_("Hold the power button and press Enter (keep holding it until \"Done\")... "))
+    else:
+        time.sleep(10)
+
+
 def flash(chip: Chip, fw: Path, *, assume_yes: bool, make_backup: bool, backup_dir: Path) -> None:
     data = fw.read_bytes()
     if not data:
@@ -347,8 +391,9 @@ def flash(chip: Chip, fw: Path, *, assume_yes: bool, make_backup: bool, backup_d
         # The write over the running firmware failed and the flash is (partly) erased: nothing to lose now.
         # Again after a full reset - it releases the power latch, so the button has to hold the power.
         log.warn(_("The write over the running firmware failed; the flash is erased now.\n"
-                      "HOLD the power button (or keep the key on): in 5 s the MCU is reset and the write repeated."))
-        time.sleep(5)
+                   "The write is repeated after a reset, and a reset releases the power latch:\n"
+                   "PRESS AND HOLD the power button (or keep the key on) until \"Done\"."))
+        _wait_power_held(fw)
         r = ocd.run(tcl.replace("halt_quiet", "reset halt"), timeout=600)
         if r.get("WRITTEN") != "1":
             raise ocd.OpenOCDError(_("write not confirmed"), ocd.last_log())

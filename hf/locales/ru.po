@@ -2297,14 +2297,6 @@ msgstr "кнопка питания этой платы не на входе А�
 msgid "no power-off when idle with the ignition key"
 msgstr "с ключом зажигания выключения при бездействии нет"
 
-#: chip.py:349
-msgid ""
-"The write over the running firmware failed; the flash is erased now.\n"
-"HOLD the power button (or keep the key on): in 5 s the MCU is reset and the write repeated."
-msgstr ""
-"Запись поверх работающей прошивки не удалась, флеш сейчас стёрт.\n"
-"ДЕРЖИТЕ кнопку питания (или не выключайте ключ): через 5 с МК будет сброшен, запись повторится."
-
 #: chip.py:392
 msgid ""
 "The firmware does not reach its main loop after the reset (the power button is held or\n"
@@ -2348,3 +2340,29 @@ msgstr "Тележка стоит, обе ручки отпущены: чере�
 #: options.py:181
 msgid "only with the cart handles"
 msgstr "только с ручками тележки"
+
+#: chip.py:351
+msgid "The power button was not held — the write was not repeated. The flash is erased: power the board holding the button and flash again."
+msgstr "Кнопку питания не зажали — запись не повторена. Флеш стёрт: включите плату, держа кнопку, и запишите снова."
+
+#: chip.py:354
+msgid "Hold the power button and press Enter (keep holding it until \"Done\")... "
+msgstr "Зажмите кнопку питания и нажмите Enter (держите её до «Готово»)... "
+
+#: chip.py:393
+msgid ""
+"The write over the running firmware failed; the flash is erased now.\n"
+"The write is repeated after a reset, and a reset releases the power latch:\n"
+"PRESS AND HOLD the power button (or keep the key on) until \"Done\"."
+msgstr ""
+"Запись поверх работающей прошивки не удалась, флеш сейчас стёрт.\n"
+"Запись повторится после сброса, а сброс отпускает самоподхват:\n"
+"НАЖМИТЕ И ДЕРЖИТЕ кнопку питания (или не выключайте ключ) до «Готово»."
+
+#: chip.py:339
+msgid "Waiting for the power button ({pin}) to be held, up to {s} s..."
+msgstr "Жду, пока зажмут кнопку питания ({pin}), до {s} с..."
+
+#: chip.py:348
+msgid "The button is held. Keep holding it until \"Done\"."
+msgstr "Кнопка зажата. Держите её до «Готово»."

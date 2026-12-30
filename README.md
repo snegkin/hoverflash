@@ -191,6 +191,10 @@ Step by step (a real session with the command output, in Russian: [example.md](e
    **Flash it only with the handles connected**: floating ADC inputs read as 60–90 % throttle.
    Handles go to the left hall cable: brake PA2, throttle PA3, powered from **3.3 V** (not 5 or 15 V).
 8. **`test`**: self-test: main loop, power, current and hall sensors, handles.
+
+   `flash` over running FOC sometimes fails ("timeout waiting for algorithm", seen on GD32F103): the flash is
+   erased by then. `flash` then waits until you hold the power button (it reads the button pin over SWD) and
+   writes again after a reset: keep the button held until "Done".
 9. **Handle calibration** (FOC): wheels at rest; hold the power button for more than 5 s and release after the
    long beep; within 20 s move both handles to their ends a few times and let go; press the button briefly (or
    wait 20 s). The values are kept in flash. `unlock` erases them, and on AT32 every write does too (the
@@ -271,9 +275,16 @@ The handles go to the **left** sideboard cable: input 1 (brake) is PA2, input 2 
 Power the handles from **3.3 V**: the cable also carries 12/15 V, and the inputs cannot take even 5 V.
 
 To calibrate the handles:
-1. Hold the power button for more than 5 s and release it after the beep.
-2. Press both handles fully several times, then release them.
-3. Short-press the button.
+1. Hold the power button for more than 5 s and release it after the beep. Do not touch it for the next
+   second: a second press there starts another mode (current and speed limits).
+2. Press both handles fully several times, then **release them and wait 1–2 s**.
+3. Short-press the button (or wait for the 20 s timeout).
+
+FOC takes the rest position from the moment the calibration ends. If a handle is still pressed then, that input
+counts as "not moving" and is switched off; if both are off, the whole calibration is silently rejected.
+An input without a handle tied to GND (e.g. PA2 until the brake handle arrives) is switched off by the
+calibration too: the throttle works, the brake and the reverse (double brake press) do not.
+Check the result: `test` stops warning "calibration needed".
 
 ## First motor runs (bench)
 
